@@ -40,6 +40,8 @@ class Fixture(unittest.TestCase):
         recipe["worker"]["idle"] = ["/idle"]
         (self.cfg / "recipes/backend-v1.json").write_text(json.dumps(recipe))
         self.inspect = self.enterContext(patch("workcell.local.docker", return_value=(0, self.image.encode())))
+        self.inspect.side_effect = lambda op, *args, **kwargs: ((0, b"linux") if op == "info"
+                                                               else self.inspect.return_value)
 
     def git(self, *args):
         return local.git(Path.cwd(), *args)[1]

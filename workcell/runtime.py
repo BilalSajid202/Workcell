@@ -111,7 +111,9 @@ def audit(cell):
         for row in rows:
             tag, mode, mounts = row.split(b" ", 2)
             require(json.loads(tag) != cell["id"], "WC_ORPHAN")
-            require(json.loads(mode).removeprefix("container:") not in ours, "WC_BUSY")
+            shared = json.loads(mode).removeprefix("container:")
+            require(shared not in ours and shared not in {name(cell, s) for s in cell["containers"]},
+                    "WC_BUSY")
             for mount in json.loads(mounts) or []:
                 if not mount.get("Source"):
                     continue

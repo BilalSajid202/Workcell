@@ -26,10 +26,11 @@ def clean_tree(cell):
     head = local.git(tree, "rev-parse", "HEAD")[1].strip()
     commits = set(local.git(tree, "reflog", "show", "--format=%H", "HEAD")[1].split())
     commits.add(head)
-    require(len(commits) <= 256, "WC_LIMIT")
-    for commit in commits:
-        require(local.git(tree, "for-each-ref", "--count=1", "--contains=" + commit.decode("ascii"),
-                          "--format=%(objectname)", "refs/heads", "refs/tags")[1], "WC_DIRTY")
+    require(len(commits) <= 4096, "WC_LIMIT")
+    # Walk all detached tips once, excluding commits retained by local branches or tags.
+    tips = [c.decode("ascii") for c in sorted(commits)]
+    require(not local.git(tree, "rev-list", "--max-count=1", *tips,
+                          "--not", "--branches", "--tags")[1], "WC_DIRTY")
     return head.decode("ascii")
 
 
@@ -61,6 +62,14 @@ def inventory(cell):
     observed = runtime.audit(cell)
     require("running" not in observed.values(), "WC_BUSY")
     require(not cell.get("worker_pending"), "WC_BUSY")
+    # ismount alone misses bind mounts on the same filesystem.
+    for line in Path("/proc/self/mountinfo").read_bytes().splitlines():
+        target = line.split()[4]
+        for escaped, byte in ((b"\\040", b" "), (b"\\011", b"\t"),
+                              (b"\\012", b"\n"), (b"\\134", b"\\")):
+            target = target.replace(escaped, byte)
+        path = Path(os.fsdecode(target))
+        require(not any(path.is_relative_to(dirs[k]) for k in ("root", "secrets")), "WC_BUSY")
     for key in dirs:
         if key not in cell["paths"]:
             require(not os.path.lexists(dirs[key]), "WC_OWNER")

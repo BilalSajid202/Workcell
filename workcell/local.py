@@ -62,6 +62,11 @@ def keys(data, fields):
 def profile(name):
     require(valid(name))
     cfg = root("config")
+    for directory in (cfg / "profiles", cfg / "recipes"):
+        if directory.exists():
+            info = directory.lstat()
+            require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
+                    and not info.st_mode & 0o022)
     p = load(cfg / "profiles" / (name + ".json"))
     require(keys(p, "ref services recipe max_cells lease_hours"))
     require(valid(p["ref"], r"[A-Za-z0-9][A-Za-z0-9_./-]{0,199}") and
@@ -166,7 +171,8 @@ def docker(*args, **kwargs):
 
 def images(recipe, result):
     try:
-        docker("info", "--format", "{{.OSType}}", timeout=2, error="WC_RUNNER")
+        _, engine = docker("info", "--format", "{{.OSType}}", timeout=2, error="WC_RUNNER")
+        require(engine.strip() == b"linux", "WC_RUNNER")
         unique_ids = sorted({v["image"] for v in recipe.values()})
         _, raw = docker("image", "inspect", "--format", "{{.Id}}", *unique_ids,
                         timeout=2, check=False)

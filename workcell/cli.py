@@ -77,6 +77,8 @@ def main(argv=None):
     as_json = "--format=json" in argv or any(t == "--format" and u == "json" for t, u in zip(argv, argv[1:]))
     summary = as_json and "--summary-only" in argv
     interrupted = False
+    if sys.stdout is None:
+        return 4
     try:
         a = parse(argv)
         result.operation = a.operation or ("help" if a.help else "version")

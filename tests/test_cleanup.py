@@ -54,6 +54,8 @@ class Cleanup(Cells):
         tree = self.dirs["tree"]
         local.git(tree, "commit", "--allow-empty", "-qm", "only here")
         self.assertIn("WC_DIRTY", self.call("destroy", "a", "--preview")["codes"])
+        local.git(tree, "branch", "saved")
+        self.preview()
 
     def test_replaced(self):
         token = self.preview()

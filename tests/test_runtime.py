@@ -1,0 +1,86 @@
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+from unittest.mock import patch
+
+from tests.test_plan import Fixture
+from workcell import cli, local, resources, runtime
+from workcell.result import Problem
+
+
+class Runner(Fixture):
+    def setUp(self):
+        super().setUp()
+        profile, recipe = local.profile("backend")
+        self.cell = dict(id="a" * 32, containers={"postgres": "b" * 64, "redis": "c" * 64},
+                         spec=dict(profile=profile, recipe=recipe))
+        self.pg = self.cell["containers"]["postgres"]
+
+    def test_flags(self):
+        self.inspect.return_value = (0, self.pg.encode())
+        for s in local.SERVICES:
+            runtime.create(self.cell, s)
+            args = self.inspect.call_args.args
+            self.assertIn("--pull=never", args)
+            self.assertNotIn("SECRET_MARKER", str(args))
+            self.assertNotIn("docker.sock", str(args))
+            self.assertEqual(args[args.index("--network") + 1],
+                             "none" if s == "postgres" else "container:" + self.pg)
+
+    def test_refuse_egress(self):
+        obj = dict(Config=dict(Labels={"workcell.id": self.cell["id"], "workcell.service": "postgres"}),
+                   Id=self.pg, Name="/" + runtime.name(self.cell, "postgres"),
+                   Image=self.image, HostConfig=dict(NetworkMode="bridge"),
+                   Mounts=[dict(Type="bind", Source=str(p), Destination=d, RW=rw)
+                           for d, (p, rw) in runtime.mounts(self.cell, "postgres").items()])
+        with patch.object(runtime, "inspect", return_value=[obj]), self.assertRaises(Problem) as exc:
+            runtime.start(self.cell, "postgres")
+        self.assertEqual(exc.exception.code, "WC_ISOLATION")
+        self.assertFalse(self.inspect.called)
+
+    def test_runner_missing(self):
+        self.inspect.side_effect = Problem("WC_RUNNER")
+        self.assertEqual(self.call("create")["verdict"], "INCOMPLETE")
+        self.assertFalse(local.root("state").exists())
+
+    def test_delayed(self):
+        self.inspect.side_effect = [(1, b""), (0, b"")]
+        runtime.wait(self.cell, "redis")
+        self.assertEqual(self.inspect.call_count, 2)
+        self.inspect.side_effect = Problem("WC_LIMIT")
+        with self.assertRaises(Problem) as exc:
+            runtime.wait(self.cell, "redis")
+        self.assertEqual((exc.exception.code, exc.exception.service), ("WC_UNHEALTHY", "redis"))
+
+    def test_shared_mount(self):
+        ids = [*self.cell["containers"].values(), "d" * 64]
+        mounts = [{"Source": str(resources.home(self.cell) / "postgres")}]
+        self.inspect.side_effect = [(0, "\n".join(ids).encode()),
+                                    (0, b'"" "none" ' + json.dumps(mounts).encode())]
+        with self.assertRaises(Problem) as cm:
+            runtime.audit(self.cell)
+        self.assertEqual(cm.exception.code, "WC_BUSY")
+
+    def test_interrupt(self):
+        self.inspect.side_effect = KeyboardInterrupt
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main("plan --name a --profile backend --format json --summary-only".split()), 130)
+        self.assertFalse(json.loads(out.getvalue())["coverage_complete"])
+
+    def test_missing_output(self):
+        with patch.object(sys, "stdout", None):
+            self.assertEqual(cli.main(["--version", "--format", "json"]), 4)
+
+    def test_git_missing_blob(self):
+        blob = self.git("rev-parse", "HEAD:source").decode().strip()
+        (Path(".git/objects") / blob[:2] / blob[2:]).unlink()
+        self.assertIn("WC_GIT", self.call()["codes"])
+
+    def test_args(self):
+        for name in ("../escape", "x;exit", "x\x1b", "", "x" * 33):
+            obj = self.call(name=name, summary=True)
+            self.assertEqual(obj["verdict"], "INVALID")
+            self.assertNotIn("\x1b", str(obj))
+        self.assertFalse(self.inspect.called)
