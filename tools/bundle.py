@@ -25,30 +25,36 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def archive(path, files):
+    path.parent.mkdir(exist_ok=True)
+    with zipfile.ZipFile(path, "w") as output:
+        for key, data in sorted(files.items()):
+            info = zipfile.ZipInfo(key)
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            output.writestr(info, data)
+
+
 def build():
     dist = f"workcell-{version}.dist-info"
     files = {p.relative_to(ROOT).as_posix(): p.read_bytes().replace(b"\r\n", b"\n")
              for p in sorted((ROOT / "workcell").glob("*.py"))}
     files[dist + "/METADATA"] = (
-        "Metadata-Version: 2.1\nName: workcell\nVersion: " + version +
+        "Metadata-Version: 2.4\nName: workcell\nVersion: " + version +
+        "\nLicense-Expression: MIT\nLicense-File: LICENSE" +
         "\nRequires-Python: >=3.11,<3.15\nSummary: Offline Linux development cells\n\n"
     ).encode()
     files[dist + "/WHEEL"] = b"Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
     files[dist + "/entry_points.txt"] = b"[console_scripts]\nworkcell = workcell.cli:main\n"
     files[dist + "/NOTICE"] = (RELEASE / "NOTICE.md").read_bytes()
+    files[dist + "/licenses/LICENSE"] = (ROOT / "LICENSE").read_bytes()
     rows = []
     for key, data in files.items():
         digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
         rows.append(f"{key},sha256={digest},{len(data)}\n")
     files[dist + "/RECORD"] = ("".join(rows) + dist + "/RECORD,,\n").encode()
     wheel = ROOT / "wheelhouse" / f"workcell-{version}-py3-none-any.whl"
-    wheel.parent.mkdir(exist_ok=True)
-    with zipfile.ZipFile(wheel, "w") as archive:
-        for key, data in sorted(files.items()):
-            info = zipfile.ZipInfo(key)
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            archive.writestr(info, data)
+    archive(wheel, files)
     write(RELEASE / "requirements.lock", f"workcell=={version} --hash=sha256:{sha(wheel.read_bytes())}\n")
     return wheel
 
@@ -65,12 +71,23 @@ def main():
     write(RELEASE / "examples/recipes/backend-v1.json", json.dumps(recipe(backend), indent=2) + "\n")
     write(RELEASE / "catalog.json", json.dumps({k: dict(disposition=d, explanation=e, check=c)
           for k, (d, e, c) in CATALOG.items()}, sort_keys=True, indent=2) + "\n")
-    media = [build(), ROOT / "README.md", ROOT / "Workcell-SRS.md"]
-    media += [p for p in (ROOT / "integration").iterdir() if p.is_file()]
+    # An explicit inventory prevents local test data from entering release media.
+    media = [build(), ROOT / "README.md", ROOT / "Workcell-SRS.md", ROOT / "LICENSE"]
+    media += [ROOT / "integration" / name for name in (
+        ".dockerignore", "backend.id", "Dockerfile", "README.md", "SHA256SUMS",
+        "e2e.py", "recipe.py", "service.py", "smoke.py", "trace.py", "verify.py")]
+    media += [RELEASE / name for name in (
+        "ACCEPTANCE.md", "BENCHMARK.md", "NOTICE.md", "catalog.json", "requirements.lock",
+        "examples/profiles/backend.json", "examples/recipes/backend-v1.json",
+        ".agents/skills/inspect-workcell/SKILL.md", ".agents/skills/inspect-workcell/agents/openai.yaml",
+        ".claude/skills/inspect-workcell/SKILL.md")]
     inventory = RELEASE / "SHA256SUMS"
-    media += [p for p in RELEASE.rglob("*") if p.is_file() and p != inventory]
-    write(inventory, "".join(f"{sha(p.read_bytes())}  {p.relative_to(ROOT).as_posix()}\n"
-                             for p in sorted(media)))
+    files = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in media}
+    write(inventory, "".join(f"{sha(files[name])}  {name}\n" for name in sorted(files)))
+    files["release/SHA256SUMS"] = inventory.read_bytes()
+    bundle = ROOT / "bundle" / f"workcell-{version}-offline.zip"
+    archive(bundle, files)
+    write(bundle.parent / "SHA256SUMS", f"{sha(bundle.read_bytes())}  {bundle.name}\n")
 
 
 if __name__ == "__main__":

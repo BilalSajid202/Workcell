@@ -1,12 +1,14 @@
 # Workcell
 
+[MIT License](LICENSE) · [Offline bundle](bundle/workcell-1.0.0-offline.zip) · [Bundle checksum](bundle/SHA256SUMS)
+
 Workcell creates local development cells from a pinned Git commit. Each cell gets a detached worktree, private service storage and one loopback-only Docker network namespace. The [SRS](Workcell-SRS.md) defines the acceptance criteria. This is a release candidate pending verification on a prepared Linux workstation.
 
 ## Prepare the host
 
 Use a single-user Linux x86-64 workstation with CPython 3.11–3.14, pip, Git, a local Docker Engine at /var/run/docker.sock, the Docker CLI, and /dev/shm. Use a trusted non-root account with access to the daemon. Keep the default local daemon configuration with no remote contexts, plugins, automatic restarts or user namespace remapping. Use local filesystems supporting flock and atomic rename. Keep the repository, XDG configuration and XDG state outside one another. Run from the primary checkout root. The repository configuration, recipe, images and operator account must be trusted. Workcell does not defend against malicious code or simultaneous manual changes by the same user.
 
-Check the inventory against a separately trusted copy. In a new virtual environment, from the media root, run
+Verify the archive against a trusted copy of the bundle checksum, then extract it into an empty directory. Check the inventory against a separately trusted copy. In a new virtual environment, from the media root, run
 
 ```sh
 sha256sum -c release/SHA256SUMS
