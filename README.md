@@ -60,4 +60,19 @@ Back up persistent data before confirming destruction. Substitute the returned 3
 
 Copy the hidden directories from release/.claude/skills/inspect-workcell or release/.agents/skills/inspect-workcell into the corresponding trusted repository skill location only when absent. Invoke explicitly with /inspect-workcell or $inspect-workcell. Use the CLI directly unless the host is independently verified offline. Neither adapter needs installation for CLI operation.
 
+The release check uses real host binaries and a scripted loopback endpoint. It tests skill selection, exact arguments, the CLI response and refusal when approval is missing. It performs no inference. Never enable networking or import account credentials to run it. The tested Codex process disables plugins because default plugin discovery attempted DNS. Claude Code receives a one-run allowance for the exact plan only in the approved test cases. No persistent agent settings are changed.
+
+To reproduce, use a disposable Linux container with only loopback, no Docker socket, Git, strace, Python 3.12, both staged agent binaries, an empty home and a writable /home/dev/codex. Put the virtual environment's bin directory on PATH. In a one-commit test repository copy both packaged skill directories and stage the example configuration under ~/.config/workcell. Run these commands with MEDIA set to the absolute directory of the extracted bundle.
+
+```sh
+set -e
+for host in claude codex; do
+  python "$MEDIA/tools/host_check.py" "$host" real
+  python "$MEDIA/tools/host_check.py" "$host" cache
+done
+python "$MEDIA/tools/host_check.py" claude deny
+```
+
+The real case expects WC_RUNNER because the fixture lacks the daemon socket. The cache case substitutes the preflight Docker inspection only. The deny case expects zero CLI invocations. Host tests are separate from the service launcher and never run in a cell.
+
 Run `python -m unittest discover -v` on Linux. Build deterministic media with `python tools/bundle.py`. Unit tests use disposable Git repositories and controlled runner fixtures. The [live acceptance harness](integration/README.md) exercises the installed wheel with real services. See the [acceptance record](release/ACCEPTANCE.md) and [benchmark](release/BENCHMARK.md) for the measured scope.

@@ -22,10 +22,12 @@ def command(skill):
 def verify(skill, runner):
     try:
         code, raw = runner(command(skill))
-        if len(raw) > 4096 or raw.count(b"\n") != 1 or not raw.endswith(b"\n"):
+        if (type(code) is not int or not isinstance(raw, bytes) or len(raw) > 4096 or
+                raw.count(b"\n") != 1 or not raw.endswith(b"\n")):
             return "unverified"
         obj = json.loads(raw.decode("utf8"), object_pairs_hook=unique)
-        if set(obj) != set("schema_version product operation verdict codes coverage_complete finding_count".split()):
+        if type(obj) is not dict or set(obj) != set(
+                "schema_version product operation verdict codes coverage_complete finding_count".split()):
             return "unverified"
         codes = obj["codes"]
         count = obj["finding_count"]

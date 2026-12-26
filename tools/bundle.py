@@ -37,8 +37,10 @@ def archive(path, files):
 
 def build():
     dist = f"workcell-{version}.dist-info"
-    files = {p.relative_to(ROOT).as_posix(): p.read_bytes().replace(b"\r\n", b"\n")
-             for p in sorted((ROOT / "workcell").glob("*.py"))}
+    modules = ("__init__", "__main__", "cleanup", "cli", "lifecycle", "local", "registry",
+               "resources", "result", "runtime")
+    files = {f"workcell/{name}.py": (ROOT / "workcell" / (name + ".py")).read_bytes().replace(b"\r\n", b"\n")
+             for name in modules}
     files[dist + "/METADATA"] = (
         "Metadata-Version: 2.4\nName: workcell\nVersion: " + version +
         "\nLicense-Expression: MIT\nLicense-File: LICENSE" +
@@ -73,6 +75,7 @@ def main():
           for k, (d, e, c) in CATALOG.items()}, sort_keys=True, indent=2) + "\n")
     # An explicit inventory prevents local test data from entering release media.
     media = [build(), ROOT / "README.md", ROOT / "Workcell-SRS.md", ROOT / "LICENSE"]
+    media += [ROOT / "tools" / name for name in ("adapter_check.py", "host_check.py")]
     media += [ROOT / "integration" / name for name in (
         ".dockerignore", "backend.id", "Dockerfile", "README.md", "SHA256SUMS",
         "e2e.py", "recipe.py", "service.py", "smoke.py", "trace.py", "verify.py")]

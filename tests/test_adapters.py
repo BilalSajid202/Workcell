@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock
 from tools.adapter_check import ARGV, verify
-from workcell.result import Result, EXITS
+from workcell.result import Result
 
 
 class Adapters(unittest.TestCase):
@@ -31,3 +31,5 @@ class Adapters(unittest.TestCase):
                         (code, "a" * 5000), (code, body + body)):
                     self.assertEqual(verify(skill, Mock(return_value=(status, raw.encode()))), "unverified")
             self.assertEqual(verify(skill, Mock(side_effect=FileNotFoundError)), "unverified")
+            for invalid in (None, (0, None), (0, b'[]\n'), (0, b'\xff\n'), (False, b'{}\n')):
+                self.assertEqual(verify(skill, Mock(return_value=invalid)), "unverified")
