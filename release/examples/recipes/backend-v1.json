@@ -1,53 +1,72 @@
 {
-  "web": {
-    "image": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
-    "command": [
-      "/opt/cell/start",
-      "web"
-    ],
-    "health": [
-      "/opt/cell/health",
-      "web"
-    ],
-    "memory_mb": 512
-  },
   "postgres": {
-    "image": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "image": "sha256:57add321b1d609959046ab510eaab108cbe00eb80001002fa38c3d7c133fedb4",
+    "memory_mb": 512,
     "command": [
-      "/opt/cell/start",
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "start",
       "postgres"
     ],
     "health": [
-      "/opt/cell/health",
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "health",
       "postgres"
-    ],
-    "memory_mb": 512
+    ]
   },
   "redis": {
-    "image": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "image": "sha256:57add321b1d609959046ab510eaab108cbe00eb80001002fa38c3d7c133fedb4",
+    "memory_mb": 512,
     "command": [
-      "/opt/cell/start",
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "start",
       "redis"
     ],
     "health": [
-      "/opt/cell/health",
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "health",
       "redis"
-    ],
-    "memory_mb": 512
+    ]
   },
   "worker": {
-    "image": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+    "image": "sha256:57add321b1d609959046ab510eaab108cbe00eb80001002fa38c3d7c133fedb4",
+    "memory_mb": 512,
     "command": [
-      "/opt/cell/start",
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "start",
       "worker"
     ],
     "health": [
-      "/opt/cell/health",
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "health",
       "worker"
     ],
-    "memory_mb": 512,
     "idle": [
-      "/opt/cell/drain"
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "idle",
+      "worker"
+    ]
+  },
+  "web": {
+    "image": "sha256:57add321b1d609959046ab510eaab108cbe00eb80001002fa38c3d7c133fedb4",
+    "memory_mb": 512,
+    "command": [
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "start",
+      "web"
+    ],
+    "health": [
+      "/usr/local/bin/python",
+      "/opt/cell/service.py",
+      "health",
+      "web"
     ]
   }
 }

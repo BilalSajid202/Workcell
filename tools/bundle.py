@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 from workcell import __version__ as version
 from workcell.result import CATALOG
+from integration.recipe import recipe
 
 RELEASE = ROOT / "release"
 
@@ -60,15 +61,12 @@ def main():
           srs.split("```yaml\n")[1].split("```")[0])
     example = json.loads(srs.split("```json\n")[1].split("```")[0])
     write(RELEASE / "examples/profiles/backend.json", json.dumps(example, indent=2) + "\n")
-    recipe = {}
-    for i, service in enumerate(example["services"], 1):
-        recipe[service] = dict(image="sha256:" + str(i) * 64, command=["/opt/cell/start", service],
-                               health=["/opt/cell/health", service], memory_mb=512)
-    recipe["worker"]["idle"] = ["/opt/cell/drain"]
-    write(RELEASE / "examples/recipes/backend-v1.json", json.dumps(recipe, indent=2) + "\n")
+    backend = (ROOT / "integration/backend.id").read_text(encoding="ascii").strip()
+    write(RELEASE / "examples/recipes/backend-v1.json", json.dumps(recipe(backend), indent=2) + "\n")
     write(RELEASE / "catalog.json", json.dumps({k: dict(disposition=d, explanation=e, check=c)
           for k, (d, e, c) in CATALOG.items()}, sort_keys=True, indent=2) + "\n")
     media = [build(), ROOT / "README.md", ROOT / "Workcell-SRS.md"]
+    media += [p for p in (ROOT / "integration").iterdir() if p.is_file()]
     inventory = RELEASE / "SHA256SUMS"
     media += [p for p in RELEASE.rglob("*") if p.is_file() and p != inventory]
     write(inventory, "".join(f"{sha(p.read_bytes())}  {p.relative_to(ROOT).as_posix()}\n"

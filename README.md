@@ -19,7 +19,7 @@ Keep the previous environment and a consistent backup of state, worktrees, Git m
 
 ## Stage a recipe
 
-Copy the examples under [release/examples](release/examples) into an owner-controlled `$XDG_CONFIG_HOME/workcell` (default `~/.config/workcell`) without replacing existing files. The example image IDs are intentionally absent. Replace each with the full SHA-256 image ID from the **local** Docker cache. The operator must prepare the images and reviewed launchers offline. No service image or project dependency is bundled. Run the exact scripts inside those images under the host numeric UID and GID. Use executable argument arrays, no shell syntax. Each memory limit is in MiB and the sum may not exceed 2048. Use a new recipe name for changes.
+Copy the examples under [release/examples](release/examples) into an owner-controlled `$XDG_CONFIG_HOME/workcell` (default `~/.config/workcell`) without replacing existing files. The backend recipe pins the tested [Redis, Celery, PostgreSQL and HTTP reference image](integration/README.md). Stage that image locally or generate a recipe for your own reviewed build using its full local SHA-256 image ID. No service image or project dependency is bundled. Run the exact scripts inside those images under the host numeric UID and GID. Use executable argument arrays, no shell syntax. Each memory limit is in MiB and the sum may not exceed 2048. Use a new recipe name for changes.
 
 | Input | Contract |
 | --- | --- |
@@ -58,4 +58,4 @@ Back up persistent data before confirming destruction. Substitute the returned 3
 
 Copy the hidden directories from release/.claude/skills/inspect-workcell or release/.agents/skills/inspect-workcell into the corresponding trusted repository skill location only when absent. Invoke explicitly with /inspect-workcell or $inspect-workcell. Use the CLI directly unless the host is independently verified offline. Neither adapter needs installation for CLI operation.
 
-Run `python -m unittest discover -v` on Linux. Build deterministic media with `python tools/bundle.py`. Tests use disposable Git repositories and controlled runner fixtures. See the acceptance record under release for the tested scope.
+Run `python -m unittest discover -v` on Linux. Build deterministic media with `python tools/bundle.py`. Unit tests use disposable Git repositories and controlled runner fixtures. The [live acceptance harness](integration/README.md) exercises the installed wheel with real services. See the [acceptance record](release/ACCEPTANCE.md) and [benchmark](release/BENCHMARK.md) for the measured scope.
