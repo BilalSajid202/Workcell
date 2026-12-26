@@ -1,0 +1,53 @@
+{
+  "web": {
+    "image": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "command": [
+      "/opt/cell/start",
+      "web"
+    ],
+    "health": [
+      "/opt/cell/health",
+      "web"
+    ],
+    "memory_mb": 512
+  },
+  "postgres": {
+    "image": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "command": [
+      "/opt/cell/start",
+      "postgres"
+    ],
+    "health": [
+      "/opt/cell/health",
+      "postgres"
+    ],
+    "memory_mb": 512
+  },
+  "redis": {
+    "image": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+    "command": [
+      "/opt/cell/start",
+      "redis"
+    ],
+    "health": [
+      "/opt/cell/health",
+      "redis"
+    ],
+    "memory_mb": 512
+  },
+  "worker": {
+    "image": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+    "command": [
+      "/opt/cell/start",
+      "worker"
+    ],
+    "health": [
+      "/opt/cell/health",
+      "worker"
+    ],
+    "memory_mb": 512,
+    "idle": [
+      "/opt/cell/drain"
+    ]
+  }
+}

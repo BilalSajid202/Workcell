@@ -1,0 +1,142 @@
+{
+  "SUMMARY_LIMIT": {
+    "check": "Review full output locally",
+    "disposition": "INCOMPLETE",
+    "explanation": "Summary exceeds the limit"
+  },
+  "WC_ARGUMENT": {
+    "check": "See workcell --help",
+    "disposition": "INVALID",
+    "explanation": "Invalid arguments"
+  },
+  "WC_BUSY": {
+    "check": "Drain jobs and release shared resources",
+    "disposition": "FAIL",
+    "explanation": "Active jobs or shared resources"
+  },
+  "WC_CONFLICT": {
+    "check": "Use the original specification or another name",
+    "disposition": "FAIL",
+    "explanation": "Name already reserved"
+  },
+  "WC_CORRUPT": {
+    "check": "Preserve state and check the backup",
+    "disposition": "ERROR",
+    "explanation": "State is unreadable or unsupported"
+  },
+  "WC_DEPENDENCY": {
+    "check": "Include Redis for the worker",
+    "disposition": "FAIL",
+    "explanation": "Missing dependency"
+  },
+  "WC_DIRTY": {
+    "check": "Save changes and reference commits",
+    "disposition": "FAIL",
+    "explanation": "Source tree or history needs preservation"
+  },
+  "WC_FILTER": {
+    "check": "Remove external filters or helpers",
+    "disposition": "FAIL",
+    "explanation": "Unsafe checkout configuration"
+  },
+  "WC_GIT": {
+    "check": "Check the repository and stage the revision",
+    "disposition": "INCOMPLETE",
+    "explanation": "Local Git objects unavailable"
+  },
+  "WC_HOST": {
+    "check": "Use Linux x86-64 with Python 3.11 to 3.14",
+    "disposition": "INCOMPLETE",
+    "explanation": "Unsupported host"
+  },
+  "WC_IMAGE_ABSENT": {
+    "check": "Stage the exact local image",
+    "disposition": "INCOMPLETE",
+    "explanation": "Pinned image unavailable"
+  },
+  "WC_INPUT": {
+    "check": "Check the profile, recipe and trusted paths",
+    "disposition": "INVALID",
+    "explanation": "Invalid local input"
+  },
+  "WC_INTERNAL": {
+    "check": "Run doctor before retrying",
+    "disposition": "ERROR",
+    "explanation": "Operation interrupted by an infrastructure error"
+  },
+  "WC_INTERRUPTED": {
+    "check": "Run doctor",
+    "disposition": "ERROR",
+    "explanation": "Operator interruption"
+  },
+  "WC_ISOLATION": {
+    "check": "Review the trusted runner and mounts",
+    "disposition": "FAIL",
+    "explanation": "Execution boundary unverified"
+  },
+  "WC_LIMIT": {
+    "check": "Inspect local resource limits and retry",
+    "disposition": "INCOMPLETE",
+    "explanation": "Child limit reached"
+  },
+  "WC_LOCK": {
+    "check": "Retry after the current transition",
+    "disposition": "INCOMPLETE",
+    "explanation": "Registry busy"
+  },
+  "WC_MISSING": {
+    "check": "Stage the local profile and recipe",
+    "disposition": "INCOMPLETE",
+    "explanation": "Required input is absent"
+  },
+  "WC_ORPHAN": {
+    "check": "Preserve resources and reconcile manually",
+    "disposition": "ERROR",
+    "explanation": "Unresolved resources"
+  },
+  "WC_OVERDUE": {
+    "check": "Review continued use",
+    "disposition": "REVIEW",
+    "explanation": "Lease expired"
+  },
+  "WC_OWNER": {
+    "check": "Preserve resources and verify identity",
+    "disposition": "FAIL",
+    "explanation": "Resource ownership changed"
+  },
+  "WC_PREVIEW": {
+    "check": "Review a fresh destroy preview",
+    "disposition": "FAIL",
+    "explanation": "Confirmation absent, stale or changed"
+  },
+  "WC_QUOTA": {
+    "check": "Review existing cells",
+    "disposition": "FAIL",
+    "explanation": "Cell capacity exhausted"
+  },
+  "WC_RUNNER": {
+    "check": "Check Docker and the local Unix socket",
+    "disposition": "INCOMPLETE",
+    "explanation": "Local runner unavailable"
+  },
+  "WC_RUNTIME": {
+    "check": "Inspect the local runtime and run doctor",
+    "disposition": "ERROR",
+    "explanation": "Runtime operation failed"
+  },
+  "WC_STATE": {
+    "check": "Inspect status and doctor",
+    "disposition": "FAIL",
+    "explanation": "Invalid transition"
+  },
+  "WC_UNHEALTHY": {
+    "check": "Review the service locally",
+    "disposition": "FAIL",
+    "explanation": "Health check failed"
+  },
+  "WC_UNKNOWN": {
+    "check": "Check the name",
+    "disposition": "FAIL",
+    "explanation": "Cell is absent"
+  }
+}

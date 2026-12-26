@@ -1,0 +1,12 @@
+{
+  "ref": "HEAD",
+  "services": [
+    "web",
+    "postgres",
+    "redis",
+    "worker"
+  ],
+  "recipe": "backend-v1",
+  "max_cells": 4,
+  "lease_hours": 8
+}
