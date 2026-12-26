@@ -69,6 +69,18 @@ class Runner(Fixture):
             self.assertEqual(cli.main("plan --name a --profile backend --format json --summary-only".split()), 130)
         self.assertFalse(json.loads(out.getvalue())["coverage_complete"])
 
+    def test_foreign_controller_volume(self):
+        base = local.root("state").parent
+        self.cell["runtime_root"] = str(base)
+        mounts = [{"Source": str(base), "Destination": str(base), "Type": "volume"}]
+        row = b'"" "none" ' + json.dumps(mounts).encode()
+        ids = [*self.cell["containers"].values(), "d" * 64, "e" * 64]
+        self.inspect.side_effect = [(0, "\n".join(ids).encode()), (0, row + b"\n" + row)]
+        with patch.object(resources, "trusted_runtime", return_value=True), \
+                patch.object(runtime, "launcher_id", return_value="d" * 64), self.assertRaises(Problem) as cm:
+            runtime.audit(self.cell)
+        self.assertEqual(cm.exception.code, "WC_BUSY")
+
     def test_missing_output(self):
         with patch.object(sys, "stdout", None):
             self.assertEqual(cli.main(["--version", "--format", "json"]), 4)

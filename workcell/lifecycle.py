@@ -18,6 +18,9 @@ def reserve(name, profile, spec):
         cell = dict(id=secrets.token_hex(16), name=name, owner=os.getuid(), spec=spec,
                     profile=profile, created=now, expires=now + spec["profile"]["lease_hours"] * 3600,
                     state="reserving", intent="allocate", paths={}, containers={}, health={})
+        runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
+        if runtime_dir and resources.trusted_runtime(Path(runtime_dir)):
+            cell["runtime_root"] = runtime_dir
         cells[name] = cell
         registry.save(cells)
         return cell, True
@@ -49,9 +52,14 @@ def launch(cell, fresh):
             cell["health"][exc.service] = "failed"
         for service in reversed(started):
             try:
+                if service == "worker" and runtime.observe(cell).get("worker") == "running":
+                    runtime.idle(cell)
+                    cell["worker_pending"] = False
                 runtime.stop(cell, service)
             except Exception:
-                pass  # doctor compares the retained handles against the runtime
+                # Preserve broker and storage if the worker could not be drained.
+                if service == "worker":
+                    break
         record(cell, "failed", cell["intent"])
         raise
 

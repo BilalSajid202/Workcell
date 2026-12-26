@@ -38,7 +38,7 @@ def create(cell, service):
     args = ["create", "--pull=never", "--name", name(cell, service),
             "--label", label(cell), "--label", "workcell.service=" + service,
             "--network", network(cell, service), "--cap-drop=ALL", "--security-opt=no-new-privileges",
-            "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m", "--no-healthcheck",
+            "--init", "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m", "--no-healthcheck",
             "--log-driver=none", "--memory", str(spec["memory_mb"]) + "m",
             "--pids-limit", "256", "--user", f"{os.getuid()}:{os.getgid()}",
             "--env", "WORKCELL_DATABASE=wc_" + ident, "--env", "WORKCELL_QUEUE=wc_" + ident]
@@ -95,12 +95,27 @@ def all_ids():
     return ids
 
 
+def launcher_id():
+    """Identify only our own Docker mount namespace, never a user-supplied ID."""
+    for line in Path("/proc/self/mountinfo").read_text(errors="replace").splitlines():
+        fields = line.split()
+        if fields[4] != "/etc/hostname":
+            continue
+        source = Path(fields[3])
+        candidate = source.parent.name
+        if (source.name == "hostname" and source.parent.parent.name == "containers"
+                and local.valid(candidate, "[0-9a-f]{64}") and os.uname().nodename == candidate[:12]):
+            return candidate
+    return None
+
+
 def audit(cell):
     ids = all_ids()
     ours = set(cell["containers"].values())
     require(ours.issubset(ids), "WC_ORPHAN")
     other = sorted(set(ids) - ours)
     roots = (paths(cell)["root"], paths(cell)["secrets"])
+    launcher = launcher_id()
     for offset in range(0, len(other), 50):
         batch = other[offset:offset + 50]
         fmt = ('{{json (index .Config.Labels "workcell.id")}} '
@@ -108,7 +123,7 @@ def audit(cell):
         raw = local.docker("container", "inspect", "--format", fmt, *batch)[1]
         rows = raw.splitlines()
         require(len(rows) == len(batch), "WC_RUNTIME")
-        for row in rows:
+        for cid, row in zip(batch, rows):
             tag, mode, mounts = row.split(b" ", 2)
             require(json.loads(tag) != cell["id"], "WC_ORPHAN")
             shared = json.loads(mode).removeprefix("container:")
@@ -118,6 +133,11 @@ def audit(cell):
                 if not mount.get("Source"):
                     continue
                 src = Path(mount["Source"]).resolve()
+                # The controller's private tmpfs holds both the registry and the
+                # cell directories. All other consumers, even parents, block cleanup.
+                if (cid == launcher and mount["Type"] == "volume" and
+                        str(src) == cell.get("runtime_root") == mount["Destination"]):
+                    continue
                 require(all(not src.is_relative_to(p) and not p.is_relative_to(src) for p in roots),
                         "WC_BUSY")
     return observe(cell)

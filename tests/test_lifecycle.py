@@ -42,6 +42,22 @@ class Cells(Fixture):
 
 
 class Lifecycle(Cells):
+    def test_busy_worker_survives_failed_web(self):
+        def fail_web(cell, service):
+            if service == "web":
+                raise Problem("WC_UNHEALTHY", service)
+            self.start(cell, service)
+
+        with patch.object(runtime, "start", fail_web), patch.object(
+                runtime, "idle", side_effect=Problem("WC_BUSY")):
+            self.assertEqual(self.call("create")["codes"], ["WC_UNHEALTHY"])
+        cell = registry.read()["a"]
+        self.assertEqual(cell["state"], "failed")
+        self.assertEqual(self.observe(cell), dict(postgres="running", redis="running",
+                                                worker="running", web="exited"))
+        self.assertEqual(self.call("stop")["verdict"], "PASS")
+        self.assertEqual(self.call("destroy", "a", "--preview")["verdict"], "PASS")
+
     def test_separate_resume(self):
         Path(".env").write_text("SECRET_MARKER")
         hook = Path(".git/hooks/post-checkout")

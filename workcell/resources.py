@@ -14,7 +14,22 @@ def home(cell):
 
 
 def temporary(cell):
-    return Path("/dev/shm") / ("workcell-" + cell["id"])
+    base = Path(cell.get("runtime_root", "/dev/shm"))
+    if "runtime_root" in cell:
+        require(trusted_runtime(base), "WC_OWNER")
+    return base / ("workcell-" + cell["id"])
+
+
+def trusted_runtime(base):
+    """Support a private tmpfs shared by the trusted launcher and local daemon."""
+    if not (base.is_absolute() and base == base.resolve() and base.is_dir()
+            and local.root("state").is_relative_to(base)):
+        return False
+    info = base.stat()
+    if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        return False
+    return any(line.split()[4] == os.fsencode(base) and b" - tmpfs " in line
+               for line in Path("/proc/self/mountinfo").read_bytes().splitlines())
 
 
 def paths(cell):
