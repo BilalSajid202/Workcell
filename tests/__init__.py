@@ -1,0 +1,1 @@
+"""Workcell acceptance fixtures."""
