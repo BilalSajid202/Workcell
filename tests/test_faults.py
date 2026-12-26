@@ -27,8 +27,8 @@ class Interruptions(Cells):
         real = resources.provision
         self.profile.write_text(json.dumps(self.data | {"max_cells": 16}))
         for key in ["root", "tree", "build", *local.SERVICES, "secrets"]:
-            def crash(c, current):
-                if current == key:
+            def crash(c, current, target=key):
+                if current == target:
                     raise KeyboardInterrupt
                 real(c, current)
             with self.subTest(key=key), patch.object(resources, "provision", crash):
@@ -42,10 +42,10 @@ class Interruptions(Cells):
         for stage in ("create", "start"):
             real = getattr(runtime, stage)
             for service in local.SERVICES:
-                def crash(c, s):
-                    if s == service:
+                def crash(c, s, target=service, original=real):
+                    if s == target:
                         raise KeyboardInterrupt
-                    return real(c, s)
+                    return original(c, s)
                 with self.subTest(stage=stage, service=service), patch.object(runtime, stage, crash):
                     name = stage + "-" + service
                     self.interrupted(name)

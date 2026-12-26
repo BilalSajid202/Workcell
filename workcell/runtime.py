@@ -122,10 +122,30 @@ def controller_volume(cell, mount, source):
 
 
 def audit(cell):
-    ids = all_ids()
+    # A short-lived container may exit between ps and inspect. Retry the whole
+    # snapshot only on proven inventory churn, never on an ownership violation.
+    ids = set(all_ids())
+    for _ in range(3):
+        try:
+            observed = audit_snapshot(cell, ids)
+        except Problem as exc:
+            if exc.code != "WC_RUNTIME":
+                raise
+            current = set(all_ids())
+            if current == ids:
+                raise
+        else:
+            current = set(all_ids())
+            if current == ids:
+                return observed
+        ids = current
+    raise Problem("WC_RUNTIME")
+
+
+def audit_snapshot(cell, ids):
     ours = set(cell["containers"].values())
     require(ours.issubset(ids), "WC_ORPHAN")
-    other = sorted(set(ids) - ours)
+    other = sorted(ids - ours)
     roots = (paths(cell)["root"], paths(cell)["secrets"])
     launcher = launcher_id()
     for offset in range(0, len(other), 50):

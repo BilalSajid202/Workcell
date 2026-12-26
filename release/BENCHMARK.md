@@ -1,36 +1,40 @@
-# Live backend benchmark
+# Workcell 1.0.0 benchmark
 
-The [candidate](ACCEPTANCE.md) used the installed wheel, Git 2.39.5, CPython 3.12.16, Linux x86-64 6.18.58.1-microsoft-standard-WSL2, Docker CLI 20.10.24 and Docker Desktop Engine 28.0.4. The engine reported eight logical CPUs and 8,251,924,480 bytes of memory. The trusted controller used a private 1 GiB tmpfs test volume. The performance gates passed on this fixture. The required four-core, 16 GiB, SSD host remains unverified.
+**Both timing budgets passed on the available host.** WCQ-08 remains open on the specified 16 GiB Linux reference machine. The Windows workstation has four physical Intel Core i7-8650U cores, eight logical processors, 17,026,461,696 bytes of OS-visible memory and one 512 GB SSD. Docker Desktop reported eight logical processors but only 8,251,924,480 bytes of Linux guest memory. The measurements below come from that guest. No extrapolation was applied.
 
-The fixture revision was `93d60c9` with the one-file Git commit `d4520587ceacefb2714708fe2a133e6d1f1c8d85` and [pinned service image](../integration/backend.id). It ran PostgreSQL 15.20, Redis 7.0.15, Celery 5.7.0 and an HTTP application in four containers per cell. No image pull or published port was used.
+## Test environment
+
+The [candidate wheel](ACCEPTANCE.md) at `466175e` ran under CPython 3.12.16 on Linux x86-64 6.18.58.1-microsoft-standard-WSL2. Git 2.39.5 created a one-file local repository at commit `e80af53c2e9ec57ae9621716ad7f1a6d8706a5c1`. The launcher used Docker CLI 20.10.24 and Engine 28.0.4. Registry, worktrees and service data lived on a dedicated SSD-backed local Docker volume. Only credentials used the separate 16 MiB tmpfs volume.
+
+The [staged image](../integration/backend.id) ran PostgreSQL 15.20, Redis 7.0.15, Celery 5.7.0 and a Python HTTP application. Each cell had four containers with a 512 MiB limit each. The benchmark ran disconnected using the installed CLI from the offline ZIP. See the [reproduction procedure](../integration/README.md).
 
 ## Four-service planning
 
-The harness invoked the installed executable as a new process for every plan and inspected the local Docker cache. After five warmups, the nearest-rank p95 of 30 measurements was **315.328 ms**, below the 3,000 ms budget. Peak child RSS reported by getrusage was 42,112 KiB. The raw durations in milliseconds were
+Five warm-ups preceded 30 measured process invocations. Every plan checked the real local Docker image cache and Git commit. The nearest-rank p95 was **353.509 ms**, below 3,000 ms. The interpolated p95 was 331.190 ms. Peak child RSS from getrusage was 39,624 KiB. The durations in milliseconds were
 
 ```text
-273.098 315.328 305.338 254.307 185.176 187.266 165.904 169.189 167.914 172.609
-159.359 162.297 203.071 206.007 265.419 196.104 259.705 233.049 255.334 250.678
-233.524 190.662 184.468 254.414 324.338 268.046 220.716 204.769 193.888 165.496
+288.068 303.912 250.462 288.522 242.540 283.120 292.682 233.526 234.318 211.572
+222.970 259.084 237.872 356.538 254.262 188.964 198.788 353.509 259.712 241.781
+199.672 193.431 197.058 182.332 184.439 190.487 180.799 176.570 171.974 228.253
 ```
 
-## Concurrent startup
+## Four concurrent cells
 
-Each run used an empty test registry and four concurrent create processes. The timer included preflight, detached checkouts, generation of private credentials, database initialization, creation of all sixteen containers and successful health probes. Each container had a 512 MiB limit for a total budget of 2 GiB per cell. Cleanup and subsequent data-path tests were outside the measured startup interval.
+Each run began with an empty registry and four simultaneous create processes. Elapsed time included preflight, detached checkout, credential generation, database initialization, 16 container starts and health checks. The timer stopped after the fourth successful create. Cleanup ran separately. The workstation also ran release checks during the session. All observations are retained.
 
-| Run | Seconds to four ready cells | 120-second limit |
+| Run | Seconds to all four ready | 120-second budget |
 | --- | ---: | --- |
-| End-to-end fixture | 21.675 | PASS |
-| Repeat 1 | 18.048 | PASS |
-| Repeat 2 | 19.353 | PASS |
+| End-to-end | 20.081 | PASS |
+| Repeat 1 | 43.397 | PASS |
+| Repeat 2 | 22.502 | PASS |
 
-The first run recorded cgroup memory.peak after startup. The numbers are per-container high-water marks in bytes. They are not simultaneous samples.
+The first run sampled cgroup memory.peak after startup. The per-container peaks below are in bytes and can occur at different times.
 
-| Cell | PostgreSQL | Redis | Worker | Web |
+| Cell | PostgreSQL | Redis | Celery | HTTP |
 | --- | ---: | ---: | ---: | ---: |
-| A | 125874176 | 26857472 | 67932160 | 47767552 |
-| B | 112406528 | 27209728 | 68104192 | 48025600 |
-| C | 118599680 | 27250688 | 67289088 | 47894528 |
-| D | 111206400 | 27287552 | 68243456 | 47964160 |
+| A | 127336448 | 27316224 | 72040448 | 48250880 |
+| B | 127025152 | 27459584 | 69984256 | 47620096 |
+| C | 166862848 | 33533952 | 72024064 | 48001024 |
+| D | 128466944 | 26992640 | 69541888 | 47996928 |
 
-The earlier integration build with the same Python modules and different distribution notice recorded 31.457, 15.646 and 15.348 seconds. Its plan p95 was 505.193 ms. These runs were excluded from the candidate sample. Use [the reproduction procedure](../integration/README.md) to repeat the measurements on reference hardware.
+For reference acceptance, repeat the same commands with four physical cores, 16 GiB visible to Linux, local SSD storage and a preloaded service image. Record all runs, including any failed health checks.

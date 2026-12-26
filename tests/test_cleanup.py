@@ -1,10 +1,8 @@
-import os
 from pathlib import Path
 from unittest.mock import patch
 
 from tests.test_lifecycle import Cells
-from workcell import cleanup, local, registry, resources, runtime
-from workcell.result import Problem
+from workcell import local, registry, resources, runtime
 
 
 class Cleanup(Cells):
@@ -80,6 +78,23 @@ class Cleanup(Cells):
         self.assertEqual(self.call("doctor")["verdict"], "ERROR")
         self.inspect.side_effect = self.rm
         self.assertEqual(self.confirm(self.preview())["verdict"], "PASS")
+
+    def test_doctor_excludes_removed_worktree(self):
+        from workcell import cleanup
+        original = cleanup.record
+
+        def crash(cell, state, intent=None):
+            if intent == "remove/path/secrets":
+                raise OSError()
+            original(cell, state, intent)
+
+        token = self.preview()
+        with patch.object(cleanup, "record", crash):
+            self.assertIn("WC_ORPHAN", self.confirm(token)["codes"])
+        report = self.call("doctor")
+        self.assertEqual(report["codes"], ["WC_ORPHAN"])
+        self.assertNotIn("tree", report["scope"]["paths"])
+        self.assertEqual(report["scope"]["unresolved_count"], 7)
 
     def test_expired(self):
         with patch("workcell.lifecycle.time.time", return_value=self.cell["expires"] + 1):

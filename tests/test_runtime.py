@@ -11,6 +11,31 @@ from workcell.result import Problem
 
 
 class Runner(Fixture):
+    def test_audit_retries_changed_snapshot_only(self):
+        with patch.object(runtime, "all_ids", side_effect=[["old"], ["current"], ["current"]]), \
+                patch.object(runtime, "audit_snapshot", side_effect=[Problem("WC_RUNTIME"), {}]) as check:
+            self.assertEqual(runtime.audit(self.cell), {})
+            self.assertEqual(check.call_args.args[1], {"current"})
+        with patch.object(runtime, "all_ids", return_value=["same"]), \
+                patch.object(runtime, "audit_snapshot", side_effect=Problem("WC_RUNTIME")) as check:
+            with self.assertRaises(Problem):
+                runtime.audit(self.cell)
+            self.assertEqual(check.call_count, 1)
+
+    def test_audit_never_accepts_unstable_or_shared_snapshot(self):
+        with patch.object(runtime, "all_ids", side_effect=[[], ["a"], ["b"], ["c"]]), \
+                patch.object(runtime, "audit_snapshot", return_value={}) as check:
+            with self.assertRaises(Problem) as cm:
+                runtime.audit(self.cell)
+            self.assertEqual(cm.exception.code, "WC_RUNTIME")
+            self.assertEqual(check.call_count, 3)
+        with patch.object(runtime, "all_ids", side_effect=[[], ["a"]]), \
+                patch.object(runtime, "audit_snapshot", side_effect=Problem("WC_BUSY")) as check:
+            with self.assertRaises(Problem) as cm:
+                runtime.audit(self.cell)
+            self.assertEqual(cm.exception.code, "WC_BUSY")
+            self.assertEqual(check.call_count, 1)
+
     def setUp(self):
         super().setUp()
         profile, recipe = local.profile("backend")

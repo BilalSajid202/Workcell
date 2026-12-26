@@ -104,8 +104,14 @@ def review(cell, result):
     describe(cell, result)
     try:
         if cell["state"] in ("removing", "orphaned"):
-            from .cleanup import reconcile
+            from .cleanup import inventory, reconcile
             reconcile(cell)
+            retained = inventory(cell)
+            result.scope.update(paths=sorted(cell["paths"]), observed=retained["states"],
+                                unresolved_count=max(1, len(cell["paths"]) + len(cell["containers"])),
+                                recovery="Verify the remaining inventory and request a fresh destroy preview")
+            result.add("WC_ORPHAN")
+            return
         observed = runtime.audit(cell)
         result.scope["observed"] = observed
         resources.verify(cell)

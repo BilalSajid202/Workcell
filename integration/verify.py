@@ -2,7 +2,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
-from pathlib import Path
 import resource
 import statistics
 import sys
@@ -72,7 +71,9 @@ def recover():
         assert before[name]["state"] == "removing"
         assert before[name]["intent"] == "remove/" + kind
         report = cli("doctor", name, expected=4)
-        assert "WC_ORPHAN" in report["codes"] and before == registry.read()
+        assert report["codes"] == ["WC_ORPHAN"] and before == registry.read()
+        assert kind.split("/")[1] not in report["scope"][
+            "paths" if kind.startswith("path/") else "containers"]
         assert report["scope"]["unresolved_count"] > 0
         print("reconciled", kind, flush=True)
     remove(name, ident)

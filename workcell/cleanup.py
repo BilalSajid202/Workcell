@@ -95,13 +95,13 @@ def reconcile(cell):
     _, kind, key = intent.split("/")
     if kind == "container":
         ids = runtime.all_ids()
-        if cell["containers"][key] not in ids:
-            del cell["containers"][key]
+        if cell["containers"].get(key) not in ids:
+            cell["containers"].pop(key, None)
     elif not os.path.lexists(resources.paths(cell)[key]):
         if key == "tree":
             admin = Path(cell["spec"]["repo"]) / ".git/worktrees" / cell["git"]["admin"]
             require(not os.path.lexists(admin), "WC_ORPHAN")
-        del cell["paths"][key]
+        cell["paths"].pop(key, None)
 
 
 def remove(cell):
