@@ -1,0 +1,5 @@
+*
+!.stage
+!.stage/**
+!SHA256SUMS
+!service.py
