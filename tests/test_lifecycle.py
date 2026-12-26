@@ -1,8 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-import os
 from pathlib import Path
-import shutil
-import unittest
 from unittest.mock import patch
 
 from workcell import lifecycle, local, registry, resources, runtime
@@ -20,6 +17,7 @@ class Cells(Fixture):
         self.enterContext(patch.object(runtime, "start", self.start))
         self.enterContext(patch.object(runtime, "stop", self.stop))
         self.enterContext(patch.object(runtime, "observe", self.observe))
+        self.enterContext(patch.object(runtime, "audit", self.observe))
         self.enterContext(patch.object(runtime, "idle"))
 
     def create(self, c, s):
@@ -104,3 +102,20 @@ class Lifecycle(Cells):
         path.write_text('{"schema":2}')
         self.assertEqual(self.call("create", "b")["codes"], ["WC_CORRUPT"])
         self.assertEqual(path.read_text(), '{"schema":2}')
+
+    def test_interrupted_provision(self):
+        real = resources.provision
+        def fail(cell, key):
+            if key == "tree":
+                raise Problem("WC_GIT")
+            real(cell, key)
+        with patch.object(resources, "provision", fail):
+            self.assertEqual(self.call("create")["verdict"], "INCOMPLETE")
+        cell = registry.read()["a"]
+        self.assertEqual(self.call("doctor")["verdict"], "ERROR")
+        tree = resources.paths(cell)["tree"]
+        tree.mkdir()
+        self.assertIn("WC_OWNER", self.call("stop")["codes"])
+        tree.rmdir()
+        self.assertEqual(self.call("stop")["verdict"], "PASS")
+        self.assertEqual(self.call("destroy", "a", "--preview")["verdict"], "PASS")

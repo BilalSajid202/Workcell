@@ -36,6 +36,8 @@ def launch(cell, fresh):
             if fresh:
                 record(cell, stage, "create/" + service)
                 cell["containers"][service] = runtime.create(cell, service)
+            if service == "worker":
+                cell["worker_pending"] = True
             record(cell, stage, "start/" + service)
             started.append(service)
             runtime.start(cell, service)
@@ -55,11 +57,19 @@ def launch(cell, fresh):
 
 
 def halt(cell):
-    require(cell["state"] in ("ready", "failed"), "WC_STATE")
-    resources.verify(cell)
-    observed = runtime.observe(cell)
+    require(cell["state"] in ("ready", "failed", "reserving", "provisioning", "starting", "stopping"),
+            "WC_STATE")
+    observed = runtime.audit(cell)
+    if set(cell["paths"]) == set(resources.paths(cell)):
+        resources.verify(cell)
+    else:
+        # A killed create may have recorded only a prefix. Never adopt a path
+        # found between the allocation intent and its durable acknowledgement.
+        from .cleanup import inventory
+        inventory(cell)
     if observed.get("worker") == "running":
         runtime.idle(cell)
+        cell["worker_pending"] = False
     try:
         for service in reversed(services(cell)):
             if service in observed:
@@ -84,15 +94,26 @@ def describe(cell, result):
 
 def review(cell, result):
     describe(cell, result)
-    observed = runtime.observe(cell)
-    result.scope["observed"] = observed
-    resources.verify(cell)
+    try:
+        if cell["state"] in ("removing", "orphaned"):
+            from .cleanup import reconcile
+            reconcile(cell)
+        observed = runtime.audit(cell)
+        result.scope["observed"] = observed
+        resources.verify(cell)
+    except Problem as exc:
+        result.scope.update(unresolved_count=max(1, len(cell["paths"]) + len(cell["containers"])),
+                            recovery="Preserve resources and compare Git metadata, mounts and labels")
+        if exc.code not in ("WC_ORPHAN", "WC_RUNNER") and cell["state"] not in ("ready", "stopped"):
+            result.add("WC_ORPHAN")
+        raise
     if cell["state"] == "ready":
         if set(observed) != set(services(cell)) or set(observed.values()) != {"running"}:
             result.add("WC_UNHEALTHY")
     elif cell["state"] != "stopped" or "running" in observed.values():
         result.add("WC_ORPHAN")
-        result.scope.update(unresolved_count=max(1, len(observed)), recovery="Inspect the retained journal")
+        result.scope.update(unresolved_count=max(1, len(observed)),
+                            recovery="Verify ownership, then stop or retry start. Preserve ambiguous resources")
 
 
 def execute(a, spec, result):
@@ -124,6 +145,7 @@ def execute(a, spec, result):
                 require(cell["state"] in ("stopped", "failed"), "WC_STATE")
                 require(set(cell["containers"]) == set(services(cell)), "WC_STATE")
                 require("running" not in runtime.observe(cell).values(), "WC_BUSY")
+                cell.pop("preview", None)
                 cell["health"] = {}
                 launch(cell, False)
             else:

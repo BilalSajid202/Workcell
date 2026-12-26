@@ -1,6 +1,7 @@
 """Trusted local Docker CLI adapter. No image tags, published ports or host environment."""
 import json
 import os
+from pathlib import Path
 import time
 
 from . import local
@@ -24,7 +25,8 @@ def network(cell, service):
 
 def mounts(cell, service):
     dirs = paths(cell)
-    items = {"/data": (dirs[service], True), "/run/workcell": (dirs["secrets"], False)}
+    data = "/var/lib/postgresql/data" if service == "postgres" else "/data"
+    items = {data: (dirs[service], True), "/run/workcell": (dirs["secrets"], False)}
     if service in ("worker", "web"):
         items.update({"/workspace": (dirs["tree"], True), "/build": (dirs["build"], True)})
     return items
@@ -84,6 +86,39 @@ def validate(cell, service, obj):
 def observe(cell):
     handles = cell["containers"]
     return {s: validate(cell, s, obj) for s, obj in zip(handles, inspect(list(handles.values())))}
+
+
+def all_ids():
+    raw = local.docker("ps", "-aq", "--no-trunc")[1]
+    ids = raw.decode("ascii").splitlines()
+    require(all(local.valid(i, "[a-f0-9]{64}") for i in ids), "WC_RUNTIME")
+    return ids
+
+
+def audit(cell):
+    ids = all_ids()
+    ours = set(cell["containers"].values())
+    require(ours.issubset(ids), "WC_ORPHAN")
+    other = sorted(set(ids) - ours)
+    roots = (paths(cell)["root"], paths(cell)["secrets"])
+    for offset in range(0, len(other), 50):
+        batch = other[offset:offset + 50]
+        fmt = ('{{json (index .Config.Labels "workcell.id")}} '
+               '{{json .HostConfig.NetworkMode}} {{json .Mounts}}')
+        raw = local.docker("container", "inspect", "--format", fmt, *batch)[1]
+        rows = raw.splitlines()
+        require(len(rows) == len(batch), "WC_RUNTIME")
+        for row in rows:
+            tag, mode, mounts = row.split(b" ", 2)
+            require(json.loads(tag) != cell["id"], "WC_ORPHAN")
+            require(json.loads(mode).removeprefix("container:") not in ours, "WC_BUSY")
+            for mount in json.loads(mounts) or []:
+                if not mount.get("Source"):
+                    continue
+                src = Path(mount["Source"]).resolve()
+                require(all(not src.is_relative_to(p) and not p.is_relative_to(src) for p in roots),
+                        "WC_BUSY")
+    return observe(cell)
 
 
 def wait(cell, service):
