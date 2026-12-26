@@ -1,54 +1,51 @@
-# Workcell 1.0.0 candidate verification
+# Workcell 1.0.0 release candidate
 
-**Release decision is pending.** The automated checks below passed within their stated scope. INCOMPLETE marks a release gate with missing evidence. The maintainer and an independent reviewer have yet to sign off on all rows.
+**Engineering checks passed on the available Linux fixture. Release approval remains pending.** The release still needs the specified hardware benchmark, independent review and confirmation of any live offline agent hosts to be supported. No reviewer signature is implied.
 
-Candidate source is commit `7604b4fdf5082dbada7b1c122f362daaf556cdb0`. The tested wheel SHA-256 is `ba0c93ae6fe27643ea576d3f886220e1f30c65ede899069d0be578f6486fdec1`. The final verification commit adds tests and evidence without changing the wheel. The common environment for the rows below is Linux x86-64 running in local Docker Desktop on Windows with WSL2, no external networking, Git 2.56.1 and temporary repositories. The [benchmark record](BENCHMARK.md) details the hardware and live fixtures.
+The installed candidate at `93d60c9218cc261c721f3db7cf286d6edda5a4c5` has wheel SHA-256 `1c1df3ac888eda32e52eaaea54e634cef8b7f1174509b5c8c83637d10d7f5794`. The evidence-only update changes no executable code. All rows below are automated results with independent review pending. [Reproduction steps](../integration/README.md) and [the benchmark record](BENCHMARK.md) identify the fixtures, commands and hardware.
 
-## Installed package checks
+## Offline installation
 
-Each Linux fixture used its own clean virtual environment, the hash-locked local install, and a copy of tests, tools and release outside the source tree. Imports resolved under the virtual environment's site-packages. Every version passed help, version and the missing-profile summary check. Run the tests with `python -m unittest discover -q` in that copy.
+Each network-disabled Linux x86-64 fixture installed the wheel into a clean virtual environment with --isolated, --no-index, --require-hashes and the local wheelhouse. A copy of the tests, tools and release files ran outside the source checkout. Each import resolved under the environment's site-packages. The test repositories used Git 2.56.1. These tests include controlled service doubles. The separate installed CLI tests below used a real daemon and services.
 
-| CPython | Tests passed | Time in seconds |
+| CPython | Tests passed | Elapsed seconds |
 | --- | ---: | ---: |
-| 3.11.18 | 35/35 | 14.395 |
-| 3.12.16 | 35/35 | 12.320 |
-| 3.13.18 | 35/35 | 15.853 |
-| 3.14.11 | 35/35 | 18.332 |
+| 3.11.18 | 37/37 | 35.098 |
+| 3.12.16 | 37/37 | 32.567 |
+| 3.13.18 | 37/37 | 34.669 |
+| 3.14.11 | 37/37 | 27.268 |
 
-## Requirements and observations
+## Functional requirements
 
-Evidence paths in the table are relative to tests unless stated otherwise. The service double in test_lifecycle.py simulates container state. Git operations, file permissions, state transitions and locking are real. The live database and launcher fixtures are separate checks. All results are automated, with independent review pending.
+Evidence filenames refer to tests/ for test modules and integration/ for the live harness. PASS describes the named scope on the documented environment.
 
-| ID | Gate | Expected and observed outcome | Evidence |
+| ID | Result | Expected and observed behavior | Evidence |
 | --- | --- | --- | --- |
-| WC-01 | PASS | Missing image cache entries yielded four findings with one unique code, no pull, no state directory and the same worktree list. Missing Git blobs failed locally. | test_plan.py, test_runtime.py |
-| WC-02 | PASS | Eight simultaneous claims shared one identity. Eight more different names filled the remaining three slots and five were refused. A conflicting commit failed. | test_lifecycle.py |
-| WC-03 | PASS | Two real worktrees preserved independent edits and the primary checkout. Hooks stayed disabled and untracked credentials stayed out. External filters were refused. | test_lifecycle.py, test_plan.py |
-| WC-04 | INCOMPLETE | Four PostgreSQL instances and isolated clients passed the same-port, unique-row and restart tests. Four full Workcell stacks with Redis and Celery queue isolation still require staged images. | ../tools/live_fixture.py, BENCHMARK.md |
-| WC-05 | INCOMPLETE | Tests confirmed 0600 credentials, separate values per cell, registry redaction and a clean child environment. Rotation in a real reprovisioned stack remains open. | test_lifecycle.py, test_faults.py |
-| WC-06 | INCOMPLETE | A failed probe retried, a simulated timeout named Redis, storage preceded application services and the real launcher passed two-service probes. Live delayed Redis is pending. | test_runtime.py, test_lifecycle.py, ../tools/runner_smoke.py |
-| WC-07 | INCOMPLETE | Worktree changes and volume content survived simulated stop/start and failed starts. A live PostgreSQL restart retained a row. Verify the combined path on the prepared Linux host. | test_lifecycle.py, BENCHMARK.md |
-| WC-08 | PASS | Dirty trees, sole commits, live-job markers, replaced paths, shared mounts, changed inventories and expired previews blocked deletion in the fixtures. A referenced commit passed preview. | test_cleanup.py, test_runtime.py, test_faults.py |
-| WC-09 | INCOMPLETE | Interrupted path, container and start intents retained their identity. Doctor left state intact. An interrupted removal resumed after a fresh preview. Live daemon crashes during each deletion remain untested. | test_faults.py, test_cleanup.py |
-| WCQ-01 | INCOMPLETE | A network-disabled trace of all 35 tests passed in 96.922 seconds. No AF_INET or htons matches appeared among 887 trace lines. Production daemon descendants and a full service stack still need tracing. | Trace procedure below |
-| WCQ-02 | PASS | The inventory verified and the pinned wheel installed offline on all four Python versions. The examples require operator-staged image IDs. | requirements.lock, SHA256SUMS, installed package checks |
-| WCQ-03 | PASS | Invalid types, duplicated keys, links, oversize data, path escapes, shell fragments and invalid arguments failed before allocation. | test_plan.py, test_runtime.py |
-| WCQ-04 | PASS | All verdicts and precedence, partial coverage, truncated JSON, missing output, redirected streams and interruptions met the tested contract. | test_plan.py, test_runtime.py, test_adapters.py |
-| WCQ-05 | PASS | Restricted output kept seven fields, suppressed stderr and excluded marker text. Generated secrets stayed outside retained JSON state. | test_plan.py, test_lifecycle.py, test_faults.py |
-| WCQ-06 | INCOMPLETE | Both static layouts, fixed argv, six verdicts, missing executable and inconsistent or spoofed replies passed the harness. Live offline Claude Code and Codex hosts remain unverified. | test_adapters.py, ../tools/adapter_check.py |
-| WCQ-07 | INCOMPLETE | Read-only plans avoided hooks and launchers. A simulated bridge network blocked startup. Live isolated clients saw loopback only. Full end-to-end isolation review remains pending. | test_runtime.py, test_lifecycle.py, BENCHMARK.md |
-| WCQ-08 | INCOMPLETE | The measured plan fixture passed the three-second target. Child and lock limits were exercised. Reference hardware and complete four-cell timings remain pending. | BENCHMARK.md, test_plan.py, test_faults.py |
+| WC-01 | PASS | The plan detected missing images, generated four findings with a single code, left no registry or Git changes and never pulled. Missing Git objects failed locally. Thirty real-cache plans completed. | test_plan.py, test_runtime.py, verify.py |
+| WC-02 | PASS | Parallel claims for the same name shared an ID. Four real concurrent creates returned distinct IDs, repeat create reused its identity, a fifth was refused and conflicting specs failed. | test_lifecycle.py, e2e.py |
+| WC-03 | PASS | A tracked edit stayed in one worktree across restart. Other worktrees and the primary checkout remained unchanged. Hooks, external filters and untracked credentials stayed out. | test_lifecycle.py, e2e.py |
+| WC-04 | PASS | Sixteen containers used four distinct network namespaces. Each cell used loopback ports 5432, 6379 and 8080. HTTP submissions reached the right Celery queue and PostgreSQL database. No foreign rows or overwritten Redis markers were observed. | e2e.py |
+| WC-05 | PASS | Eight distinct 0600 credentials were absent from container inspection metadata and the registry. A seeded host variable was absent from services. Reprovisioning produced different credentials and clean storage. | e2e.py, test_faults.py |
+| WC-06 | PASS | All four probes passed before readiness. A 45-second Redis delay produced only WC_UNHEALTHY for redis after the 30-second probe budget. No worker was created. Doctor agreed with observed container states. | verify.py, e2e.py |
+| WC-07 | PASS | Stop refused a held Celery task. After release, stop and start preserved the queue marker, database row and tracked edit. A failed web startup preserved a busy worker and its dependencies in regression tests. | e2e.py, test_lifecycle.py |
+| WC-08 | PASS | Dirty files, sole detached commits, stale confirmations, shared mounts, replaced paths and job markers blocked cleanup. An approved fresh preview removed only the intended resources. | test_cleanup.py, test_runtime.py, test_faults.py, e2e.py |
+| WC-09 | PASS | Tests interrupted each directory and service intent. The installed CLI process exited abruptly after each of four Docker removals and eight path removals. Doctor left state intact, reported unresolved work and a new preview resumed cleanup. The final registry and fixture container inventory were empty. | test_faults.py, verify.py |
 
-## Trace and release procedure
+## Cross-cutting requirements
 
-In the local network-disabled trace image with the source mounted read-only, run the following with Python bytecode writes disabled. The trace is ephemeral. Retain counts, avoid publishing raw subprocess data and review Unix socket activity separately if the fixture changes.
+| ID | Result | Expected and observed behavior | Evidence |
+| --- | --- | --- | --- |
+| WCQ-01 | PASS in traced scope | CLI descendants used local IPC. The service trace showed only loopback connections and no DNS destination. All workloads ran with external networking disabled. The independently running Docker daemon was outside the process trace. | trace.py, smoke.py, verify.py |
+| WCQ-02 | PASS | All supported Python versions installed the pinned wheel without an index. The controller ran the CLI and service workflows without agent software. The release inventory verified. | requirements.lock, SHA256SUMS, NOTICE.md |
+| WCQ-03 | PASS | Invalid types, duplicate keys, links, oversize data, escapes, shell fragments and invalid arguments failed before allocation. | test_plan.py, test_runtime.py |
+| WCQ-04 | PASS | All six verdicts, precedence, incomplete coverage, truncated JSON, missing output, redirection and interruptions matched the tested contract. | test_plan.py, test_runtime.py, test_adapters.py |
+| WCQ-05 | PASS | Restricted output retained only seven fields. Seeded data did not enter diagnostics and real credentials were absent from registry and Docker metadata. | test_plan.py, test_faults.py, e2e.py |
+| WCQ-06 | INCOMPLETE | Both static layouts, fixed argv, all verdicts, launch failure and spoofed replies passed the adapter fixture. Live offline Claude Code and Codex hosts remain unverified. | test_adapters.py, ../tools/adapter_check.py |
+| WCQ-07 | PASS in tested environment | Read-only commands avoided hooks and startup. The simulated bridge was refused. The real service containers ran as non-root with only loopback, no external route and no Docker socket. | test_runtime.py, e2e.py |
+| WCQ-08 | INCOMPLETE | The available host met the plan, startup, health and lock budgets. The four-core, 16 GiB, SSD reference environment was unavailable. | BENCHMARK.md, test_faults.py |
 
-```sh
-strace -f -qq -e trace=network -o /tmp/net python -m unittest discover -q
-wc -l /tmp/net
-grep -E 'AF_INET|htons' /tmp/net
-```
+## Evidence limits and review
 
-The last command should return 1 with no matches. This covers the CLI fixture and its descendants. A local Docker daemon is an independent process.
+The reference image used PostgreSQL 15.20, Redis 7.0.15, Celery 5.7.0 and the included HTTP job handler. Its smoke trace counted 377 network calls with 38 IP destinations, all loopback. The final installed CLI delay and cleanup trace counted 602 calls with zero IP destinations. A separate recovery trace counted 2,703 calls with zero IP destinations using the earlier wheel with the same executable modules before the notice update. Traces excluded payloads and were discarded after counting. No external telemetry or host agent was required.
 
-Before release, stage reviewed PostgreSQL, Redis, worker and web launchers, run both workflows on the target Linux host, complete the incomplete checks above, review licensing and obtain independent sign-off. The example profile and template recipe are installation aids. The template does not supply application binaries. Preserve user data whenever manual reconciliation is necessary.
+The recovery harness kills the CLI at controlled process boundaries. It does not power-cycle the machine or terminate the shared Docker daemon. The launcher used a disposable private tmpfs on Docker Desktop. Persistent host reboot recovery, deployment-specific recipes and hostile code are outside this test claim. Review the isolation and destruction controls, dependency notices and open gates before signing the release.
