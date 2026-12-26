@@ -1,0 +1,123 @@
+"""Trusted local Docker CLI adapter. No image tags, published ports or host environment."""
+import json
+import os
+import time
+
+from . import local
+from .registry import services
+from .resources import paths
+from .result import Problem, require
+
+
+def label(cell):
+    return "workcell.id=" + cell["id"]
+
+
+def name(cell, service):
+    return "wc-" + cell["id"] + "-" + service
+
+
+def network(cell, service):
+    anchor = services(cell)[0]
+    return "none" if anchor == service else "container:" + cell["containers"][anchor]
+
+
+def mounts(cell, service):
+    dirs = paths(cell)
+    items = {"/data": (dirs[service], True), "/run/workcell": (dirs["secrets"], False)}
+    if service in ("worker", "web"):
+        items.update({"/workspace": (dirs["tree"], True), "/build": (dirs["build"], True)})
+    return items
+
+
+def create(cell, service):
+    spec = cell["spec"]["recipe"][service]
+    cmd, ident = spec["command"], cell["id"]
+    args = ["create", "--pull=never", "--name", name(cell, service),
+            "--label", label(cell), "--label", "workcell.service=" + service,
+            "--network", network(cell, service), "--cap-drop=ALL", "--security-opt=no-new-privileges",
+            "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m", "--no-healthcheck",
+            "--log-driver=none", "--memory", str(spec["memory_mb"]) + "m",
+            "--pids-limit", "256", "--user", f"{os.getuid()}:{os.getgid()}",
+            "--env", "WORKCELL_DATABASE=wc_" + ident, "--env", "WORKCELL_QUEUE=wc_" + ident]
+    for key in ("postgres", "redis"):
+        if key in services(cell):
+            args.extend(["--env", f"WORKCELL_{key.upper()}_FILE=/run/workcell/{key}"])
+    for dst, (src, writable) in mounts(cell, service).items():
+        require("," not in str(src) and '"' not in str(src), "WC_INPUT")
+        args.extend(["--mount", f"type=bind,src={src},dst={dst}" + ("" if writable else ",readonly")])
+    _, out = local.docker(*args, "--entrypoint", cmd[0], spec["image"], *cmd[1:], timeout=20)
+    cid = out.decode("ascii").strip()
+    require(local.valid(cid, "[a-f0-9]{64}"), "WC_RUNTIME")
+    return cid
+
+
+def inspect(ids):
+    if not ids:
+        return []
+    _, raw = local.docker("container", "inspect", *ids)
+    records = json.loads(raw)
+    require([r["Id"] for r in records] == list(ids), "WC_OWNER")
+    return records
+
+
+def validate(cell, service, obj):
+    cfg, host = obj["Config"], obj["HostConfig"]
+    labels = cfg["Labels"]
+    spec = cell["spec"]["recipe"][service]
+    require(obj["Id"] == cell["containers"][service] and obj["Name"] == "/" + name(cell, service)
+            and labels.get("workcell.id") == cell["id"] and labels.get("workcell.service") == service
+            and obj["Image"] == spec["image"], "WC_OWNER")
+    actual = {m["Destination"]: (m["Source"], m["RW"]) for m in obj["Mounts"] if m["Type"] != "tmpfs"}
+    expected = {d: (str(p), rw) for d, (p, rw) in mounts(cell, service).items()}
+    require(actual == expected and all(m["Type"] in ("bind", "tmpfs") for m in obj["Mounts"]), "WC_OWNER")
+    require(host["NetworkMode"] == network(cell, service) and not host["PortBindings"]
+            and not host["PublishAllPorts"] and not host["Privileged"] and host["ReadonlyRootfs"]
+            and not host["CapAdd"] and "ALL" in host["CapDrop"]
+            and host["Memory"] == spec["memory_mb"] * 1048576
+            and not (set(obj["NetworkSettings"]["Networks"] or {}) - {"none"}), "WC_ISOLATION")
+    status = obj["State"]["Status"]
+    require(status in ("running", "created", "exited"), "WC_RUNTIME")
+    return status
+
+
+def observe(cell):
+    handles = cell["containers"]
+    return {s: validate(cell, s, obj) for s, obj in zip(handles, inspect(list(handles.values())))}
+
+
+def wait(cell, service):
+    deadline = time.monotonic() + 30
+    cmd = cell["spec"]["recipe"][service]["health"]
+    while time.monotonic() < deadline:
+        try:
+            status, _ = local.docker("exec", cell["containers"][service], *cmd,
+                                     timeout=max(.001, deadline - time.monotonic()), check=False)
+        except Problem as exc:
+            if exc.code != "WC_LIMIT":
+                raise
+            break
+        if status == 0:
+            return
+        time.sleep(max(0, min(.25, deadline - time.monotonic())))
+    raise Problem("WC_UNHEALTHY", service)
+
+
+def idle(cell):
+    if "worker" in cell["containers"]:
+        probe = cell["spec"]["recipe"]["worker"]["idle"]
+        rc, _ = local.docker("exec", cell["containers"]["worker"], *probe, check=False)
+        require(rc == 0, "WC_BUSY")
+
+
+def start(cell, service):
+    cid = cell["containers"][service]
+    require(validate(cell, service, inspect([cid])[0]) != "running", "WC_STATE")
+    local.docker("start", cid, timeout=20)
+    wait(cell, service)
+
+
+def stop(cell, service):
+    cid = cell["containers"][service]
+    if validate(cell, service, inspect([cid])[0]) == "running":
+        local.docker("stop", "--time", "10", cid, timeout=20)

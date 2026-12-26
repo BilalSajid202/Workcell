@@ -4,7 +4,6 @@ import json
 import os
 import time
 from contextlib import contextmanager
-from pathlib import Path
 
 from .local import load, root, valid, keys
 from .result import Problem, require
@@ -41,11 +40,15 @@ def capacity(cells, name, spec):
 
 
 @contextmanager
-def locked():
+def locked(name=None):
     import fcntl
     state = root("state")
     state.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(root("state"), os.O_DIRECTORY | os.O_NOFOLLOW)
+    if name is not None:
+        require(valid(name))
+        fd = os.open(root("state") / (name + ".lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    else:
+        fd = os.open(root("state"), os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         deadline = time.monotonic() + 5
         while True:
@@ -55,7 +58,7 @@ def locked():
             except BlockingIOError:
                 require(time.monotonic() < deadline, "WC_LOCK")
                 time.sleep(0.025)
-        yield read()
+        yield None if name else read()
     finally:
         os.close(fd)
 
@@ -66,6 +69,7 @@ def save(cells):
     record = dict(schema=1, cells=cells, checksum=signature(cells))
     with tempfile.NamedTemporaryFile(dir=state, delete=False, mode="w") as f:
         json.dump(record, f, sort_keys=True)
+        require(f.tell() <= 4 * 1024 * 1024, "WC_LIMIT")
         f.flush()
         os.fsync(f.fileno())
     os.replace(f.name, state / "registry.json")
@@ -74,3 +78,15 @@ def save(cells):
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+def record(cell, state, intent=None):
+    with locked() as cells:
+        require(cells.get(cell["name"], {}).get("id") == cell["id"], "WC_OWNER")
+        cell.update(state=state, intent=intent)
+        cells[cell["name"]] = cell
+        save(cells)
+
+
+def services(cell):
+    return cell["spec"]["profile"]["services"]

@@ -1,0 +1,106 @@
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import shutil
+import unittest
+from unittest.mock import patch
+
+from workcell import lifecycle, local, registry, resources, runtime
+from workcell.result import Problem
+from tests.test_plan import Fixture
+
+
+class Cells(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.states = {}
+        self.order = []
+        self.enterContext(patch.object(resources, "temporary", lambda c: self.base / c["id"]))
+        self.enterContext(patch.object(runtime, "create", self.create))
+        self.enterContext(patch.object(runtime, "start", self.start))
+        self.enterContext(patch.object(runtime, "stop", self.stop))
+        self.enterContext(patch.object(runtime, "observe", self.observe))
+        self.enterContext(patch.object(runtime, "idle"))
+
+    def create(self, c, s):
+        cid = c["id"] + str(local.SERVICES.index(s)) * 32
+        self.states[cid] = "created"
+        return cid
+
+    def observe(self, c):
+        return {s: self.states[cid] for s, cid in c["containers"].items()}
+
+    def start(self, c, s):
+        self.order.append(s)
+        self.states[c["containers"][s]] = "running"
+
+    def stop(self, c, s):
+        self.states[c["containers"][s]] = "exited"
+
+    def new(self, name="a"):
+        result = self.call("create", name)
+        self.assertEqual(result["verdict"], "PASS", result)
+        return registry.read()[name]
+
+
+class Lifecycle(Cells):
+    def test_separate_resume(self):
+        Path(".env").write_text("SECRET_MARKER")
+        hook = Path(".git/hooks/post-checkout")
+        hook.write_text("#!/bin/sh\ntouch MARK\n")
+        hook.chmod(0o755)
+        a, b = self.new(), self.new("b")
+        self.assertEqual(self.order, list(local.SERVICES) * 2)
+        self.assertEqual(a["id"], self.new()["id"])
+        p, q = resources.paths(a), resources.paths(b)
+        self.assertFalse((p["tree"] / ".env").exists())
+        self.assertFalse((p["tree"] / "MARK").exists())
+        (p["tree"] / "source").write_text("dirty")
+        (p["postgres"] / "row").write_text("unique")
+        self.assertFalse((q["postgres"] / "row").exists())
+        self.assertEqual((q["tree"] / "source").read_text(), "original")
+        self.assertEqual(Path("source").read_text(), "original")
+        secret = p["secrets"] / "postgres"
+        self.assertEqual(secret.stat().st_mode & 0o777, 0o600)
+        self.assertNotEqual(secret.read_bytes(), (q["secrets"] / "postgres").read_bytes())
+        self.assertNotIn(secret.read_text(), (local.root("state") / "registry.json").read_text())
+        for op in ("stop", "start", "status", "doctor"):
+            self.assertEqual(self.call(op)["verdict"], "PASS")
+        self.assertEqual((p["tree"] / "source").read_text(), "dirty")
+        self.assertEqual((p["postgres"] / "row").read_text(), "unique")
+
+    def test_race(self):
+        p, recipe = local.profile("backend")
+        spec = dict(profile=p, recipe=recipe, repo=str(self.repo), commit=local.resolve("HEAD"))
+
+        def claim(name):
+            try:
+                return lifecycle.reserve(name, "backend", spec)[0]["id"]
+            except Problem as exc:
+                return exc.code
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            self.assertEqual(len(set(pool.map(claim, ["a"] * 8))), 1)
+            results = list(pool.map(claim, "bcdefghi"))
+        self.assertEqual(results.count("WC_QUOTA"), 5)
+        self.assertEqual(len(registry.read()), 4)
+        with self.assertRaises(Problem) as cm:
+            lifecycle.reserve("a", "backend", spec | {"commit": "different"})
+        self.assertEqual(cm.exception.code, "WC_CONFLICT")
+
+    def test_failure_preserves_state(self):
+        cell = self.new()
+        self.call("stop")
+        with patch.object(runtime, "start", side_effect=Problem("WC_UNHEALTHY", "redis")):
+            result = self.call("start")
+        self.assertEqual(result["codes"], ["WC_UNHEALTHY"])
+        self.assertEqual(result["scope"]["registered"], "failed")
+        self.assertTrue(resources.paths(cell)["tree"].exists())
+        self.assertEqual(self.call("start")["verdict"], "PASS")
+
+    def test_state_integrity(self):
+        self.new()
+        path = local.root("state") / "registry.json"
+        path.write_text('{"schema":2}')
+        self.assertEqual(self.call("create", "b")["codes"], ["WC_CORRUPT"])
+        self.assertEqual(path.read_text(), '{"schema":2}')
