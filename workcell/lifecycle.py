@@ -152,7 +152,7 @@ def execute(a, spec, result):
             if a.operation == "start":
                 require(cell["state"] in ("stopped", "failed"), "WC_STATE")
                 require(set(cell["containers"]) == set(services(cell)), "WC_STATE")
-                require("running" not in runtime.observe(cell).values(), "WC_BUSY")
+                require("running" not in runtime.audit(cell).values(), "WC_BUSY")
                 cell.pop("preview", None)
                 cell["health"] = {}
                 launch(cell, False)

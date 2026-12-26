@@ -109,6 +109,18 @@ def launcher_id():
     return None
 
 
+def controller_volume(cell, mount, source):
+    """Recognize only the controller's private, same-path volume roots."""
+    if mount.get("Type") != "volume" or mount.get("Destination") != str(source):
+        return False
+    if str(source) == cell.get("runtime_root"):
+        return True  # paths() already verified the tmpfs and its owner
+    if source != local.root("state").parent or not os.path.ismount(source):
+        return False
+    info = source.stat()
+    return info.st_uid == os.getuid() and not info.st_mode & 0o077
+
+
 def audit(cell):
     ids = all_ids()
     ours = set(cell["containers"].values())
@@ -133,10 +145,7 @@ def audit(cell):
                 if not mount.get("Source"):
                     continue
                 src = Path(mount["Source"]).resolve()
-                # The controller's private tmpfs holds both the registry and the
-                # cell directories. All other consumers, even parents, block cleanup.
-                if (cid == launcher and mount["Type"] == "volume" and
-                        str(src) == cell.get("runtime_root") == mount["Destination"]):
+                if cid == launcher and controller_volume(cell, mount, src):
                     continue
                 require(all(not src.is_relative_to(p) and not p.is_relative_to(src) for p in roots),
                         "WC_BUSY")

@@ -22,8 +22,7 @@ def temporary(cell):
 
 def trusted_runtime(base):
     """Support a private tmpfs shared by the trusted launcher and local daemon."""
-    if not (base.is_absolute() and base == base.resolve() and base.is_dir()
-            and local.root("state").is_relative_to(base)):
+    if not (base.is_absolute() and base == base.resolve() and base.is_dir()):
         return False
     info = base.stat()
     if info.st_uid != os.getuid() or info.st_mode & 0o077:

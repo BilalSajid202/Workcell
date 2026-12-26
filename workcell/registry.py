@@ -67,12 +67,21 @@ def save(cells):
     import tempfile
     state = root("state")
     record = dict(schema=1, cells=cells, checksum=signature(cells))
-    with tempfile.NamedTemporaryFile(dir=state, delete=False, mode="w") as f:
-        json.dump(record, f, sort_keys=True)
-        require(f.tell() <= 4 * 1024 * 1024, "WC_LIMIT")
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(f.name, state / "registry.json")
+    data = json.dumps(record, sort_keys=True).encode("ascii")
+    require(len(data) <= 4 * 1024 * 1024, "WC_LIMIT")
+    pending = tempfile.NamedTemporaryFile(dir=state, delete=False)
+    try:
+        with pending:
+            pending.write(data)
+            pending.flush()
+            os.fsync(pending.fileno())
+        os.replace(pending.name, state / "registry.json")
+    except BaseException:
+        try:
+            os.unlink(pending.name)
+        except FileNotFoundError:
+            pass
+        raise
     fd = os.open(state, os.O_DIRECTORY)
     try:
         os.fsync(fd)

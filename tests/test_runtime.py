@@ -90,6 +90,18 @@ class Runner(Fixture):
         (Path(".git/objects") / blob[:2] / blob[2:]).unlink()
         self.assertIn("WC_GIT", self.call()["codes"])
 
+    def test_controller_volume_requires_exact_private_mount(self):
+        base = local.root("state").parent
+        base.mkdir(mode=0o700)
+        mount = {"Source": str(base), "Destination": str(base), "Type": "volume"}
+        self.assertFalse(runtime.controller_volume(self.cell, mount, base))
+        with patch("os.path.ismount", return_value=True):
+            self.assertTrue(runtime.controller_volume(self.cell, mount, base))
+            self.assertFalse(runtime.controller_volume(self.cell, mount | {"Type": "bind"}, base))
+            self.assertFalse(runtime.controller_volume(self.cell, mount | {"Destination": "/tmp"}, base))
+            base.chmod(0o755)
+            self.assertFalse(runtime.controller_volume(self.cell, mount, base))
+
     def test_args(self):
         for name in ("../escape", "x;exit", "x\x1b", "", "x" * 33):
             obj = self.call(name=name, summary=True)

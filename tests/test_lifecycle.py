@@ -42,6 +42,24 @@ class Cells(Fixture):
 
 
 class Lifecycle(Cells):
+    def test_resume_rechecks_sharing(self):
+        self.new()
+        self.call("stop")
+        with patch.object(runtime, "audit", side_effect=Problem("WC_BUSY")):
+            self.assertEqual(self.call("start")["codes"], ["WC_BUSY"])
+        self.assertEqual(self.order, list(local.SERVICES))
+        self.assertEqual(registry.read()["a"]["state"], "stopped")
+
+    def test_failed_registry_publish_preserves_last_record(self):
+        self.new()
+        before = registry.read()
+        files = set(local.root("state").iterdir())
+        with patch("workcell.registry.os.replace", side_effect=OSError("fixture failure")):
+            with self.assertRaises(OSError):
+                registry.save({})
+        self.assertEqual(before, registry.read())
+        self.assertEqual(files, set(local.root("state").iterdir()))
+
     def test_busy_worker_survives_failed_web(self):
         def fail_web(cell, service):
             if service == "web":
