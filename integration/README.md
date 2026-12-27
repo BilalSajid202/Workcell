@@ -4,7 +4,7 @@ This optional backend demonstrates the complete data path with real services. Th
 
 ## Stage the image
 
-For normal use, stage an approved local image archive and compare its full ID to [backend.id](backend.id). The [sample recipe](../release/examples/recipes/backend-v1.json) pins the tested build. The repository includes source and dependency checksums. It contains no third-party images or downloaded packages.
+For normal use, follow [the offline installation guide](../release/INSTALL.md). The [sample recipe](../release/examples/recipes/backend-v1.json) pins the release image by [full ID](backend.id). The runtime-only image and library source distribution are separate GitHub release assets. The scratch image excludes the build environments, package cache and Docker client. The trace helper runs in a separately prepared tracing environment.
 
 To reproduce the image, stage these inputs on a separate preparation machine.
 
@@ -19,7 +19,7 @@ export BACKEND="$(docker image inspect --format '{{.Id}}' workcell-backend:candi
 python integration/recipe.py "$BACKEND"
 ```
 
-Different builds can have different IDs. Review the generated recipe and stage it in a new trusted profile directory. Run this example as UID 1000. Other accounts require a base image with their UID registered for initdb. The image launchers require all four services for the web example. Do not add project-specific libraries to the CLI wheel.
+Different builds can have different IDs. Review the generated recipe and stage it in a new trusted profile directory. Run this example as UID and GID 1000. Other accounts require adapting the runtime user in runtime_fs.py and the Dockerfile for initdb. The image launchers require all four services for the web example. Do not add project-specific libraries to the CLI wheel.
 
 ## Behavior and recovery
 

@@ -1,6 +1,6 @@
 {
   "postgres": {
-    "image": "sha256:57add321b1d609959046ab510eaab108cbe00eb80001002fa38c3d7c133fedb4",
+    "image": "sha256:f25170b8c9b13ab8bf2dce815ae72ee1aa68a0f39a9dd3d6ccdb92e28f9218b6",
     "memory_mb": 512,
     "command": [
       "/usr/local/bin/python",
@@ -16,7 +16,7 @@
     ]
   },
   "redis": {
-    "image": "sha256:57add321b1d609959046ab510eaab108cbe00eb80001002fa38c3d7c133fedb4",
+    "image": "sha256:f25170b8c9b13ab8bf2dce815ae72ee1aa68a0f39a9dd3d6ccdb92e28f9218b6",
     "memory_mb": 512,
     "command": [
       "/usr/local/bin/python",
@@ -32,7 +32,7 @@
     ]
   },
   "worker": {
-    "image": "sha256:57add321b1d609959046ab510eaab108cbe00eb80001002fa38c3d7c133fedb4",
+    "image": "sha256:f25170b8c9b13ab8bf2dce815ae72ee1aa68a0f39a9dd3d6ccdb92e28f9218b6",
     "memory_mb": 512,
     "command": [
       "/usr/local/bin/python",
@@ -54,7 +54,7 @@
     ]
   },
   "web": {
-    "image": "sha256:57add321b1d609959046ab510eaab108cbe00eb80001002fa38c3d7c133fedb4",
+    "image": "sha256:f25170b8c9b13ab8bf2dce815ae72ee1aa68a0f39a9dd3d6ccdb92e28f9218b6",
     "memory_mb": 512,
     "command": [
       "/usr/local/bin/python",

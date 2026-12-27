@@ -16,12 +16,19 @@ COPY --from=packages /client/usr/bin/docker /usr/local/bin/docker
 RUN docker --version
 USER 1000
 
-FROM ${BASE} AS backend
+FROM ${BASE} AS runtime-files
 USER root
 COPY --from=packages /redis/usr/ /usr/
 COPY --from=packages /app/ /opt/cell/
 COPY service.py /opt/cell/
+COPY runtime_fs.py LICENSE /
+RUN --mount=type=bind,from=packages,source=/packages/debs,target=/packages/debs python /runtime_fs.py
+
+FROM scratch AS backend
+COPY --from=runtime-files /service-root/ /
 ENV PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+ENV PATH=/usr/local/bin:/usr/bin:/bin:/sbin LANG=C.UTF-8
 WORKDIR /opt/cell
-RUN redis-server --version && python -c "import celery, redis, psycopg" && test -x /usr/lib/postgresql/15/bin/initdb
 USER 1000
+RUN redis-server --version && python -c "import celery, redis, psycopg" && test -x /usr/lib/postgresql/15/bin/initdb
+CMD ["/usr/local/bin/python", "--version"]

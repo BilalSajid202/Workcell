@@ -78,9 +78,9 @@ def main():
     media += [ROOT / "tools" / name for name in ("adapter_check.py", "host_check.py")]
     media += [ROOT / "integration" / name for name in (
         ".dockerignore", "backend.id", "Dockerfile", "README.md", "SHA256SUMS",
-        "e2e.py", "recipe.py", "service.py", "smoke.py", "trace.py", "verify.py")]
+        "e2e.py", "recipe.py", "service.py", "smoke.py", "trace.py", "verify.py", "runtime_fs.py", "LICENSE")]
     media += [RELEASE / name for name in (
-        "ACCEPTANCE.md", "BENCHMARK.md", "NOTICE.md", "catalog.json", "requirements.lock",
+        "ACCEPTANCE.md", "BENCHMARK.md", "NOTICE.md", "INSTALL.md", "catalog.json", "requirements.lock",
         "examples/profiles/backend.json", "examples/recipes/backend-v1.json",
         ".agents/skills/inspect-workcell/SKILL.md", ".agents/skills/inspect-workcell/agents/openai.yaml",
         ".claude/skills/inspect-workcell/SKILL.md")]

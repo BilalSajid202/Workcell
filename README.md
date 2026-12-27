@@ -2,6 +2,8 @@
 
 [MIT License](LICENSE) · [Offline bundle](bundle/workcell-1.0.0-offline.zip) · [Bundle checksum](bundle/SHA256SUMS)
 
+Download the [GitHub prerelease](https://github.com/BilalSajid202/Workcell/releases/tag/v1.0.0-rc.1) for the separate Linux backend image, library sources and combined checksums. Follow [INSTALL.md](release/INSTALL.md) to verify, load and exercise the complete stack.
+
 Workcell creates local development cells from a pinned Git commit. Each cell gets a detached worktree, private service storage and one loopback-only Docker network namespace. The [SRS](Workcell-SRS.md) defines the acceptance criteria. This is a release candidate pending verification on a prepared Linux workstation.
 
 ## Prepare the host
