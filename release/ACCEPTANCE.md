@@ -2,7 +2,7 @@
 
 **Engineering review complete. Hold general release** until the reference hardware run and independent maintainer and reviewer sign-off. The real Claude Code and Codex executables passed the disconnected adapter tests under the conditions below.
 
-The candidate at `6032901b2b71b83748086182c940fd065dd410e8` has wheel SHA-256 `43ca4e0d322317e4514c4077bf7ef10251b6f8f4f261d863e58799232aaeeef3`. The final evidence update leaves this wheel unchanged. Codex performed the engineering review and automated verification. Independent sign-off remains pending. [Reproduction steps](../integration/README.md) and [the benchmark record](BENCHMARK.md) identify the fixtures and hardware.
+The candidate at `d6cd0d7ad8e98cb4f6e921da840aedd9723007b7` has wheel SHA-256 `b4f5862941faa6bfded3c303ac5970b888d21f919f156e03b6dfdc9fe3959b91`. The final evidence update leaves this wheel unchanged. Codex performed the engineering review and automated verification. Independent sign-off remains pending. [Reproduction steps](../integration/README.md) and [the benchmark record](BENCHMARK.md) identify the fixtures and hardware.
 
 ## Offline installation
 
@@ -10,10 +10,12 @@ Each network-disabled Linux x86-64 fixture installed the wheel into a clean virt
 
 | CPython | Tests passed | Elapsed seconds |
 | --- | ---: | ---: |
-| 3.11.18 | 43/43 | 16.132 |
-| 3.12.16 | 43/43 | 42.936 |
-| 3.13.18 | 43/43 | 36.564 |
-| 3.14.11 | 43/43 | 31.656 |
+| 3.11.18 | 43/43 | 22.446 |
+| 3.12.16 | 43/43 | 24.997 |
+| 3.13.18 | 43/43 | 20.599 |
+| 3.14.11 | 43/43 | 22.758 |
+
+The [offline installation guide](INSTALL.md) ran from a fresh download directory on a network-disabled Linux launcher as UID and GID 1000. All four external file checksums and the internal inventory matched. The compressed Docker archive restored image `sha256:f25170b8c9b13ab8bf2dce815ae72ee1aa68a0f39a9dd3d6ccdb92e28f9218b6` after the local release image was removed. The four Bash blocks installed the CLI, staged a profile, created a disposable Git fixture, delivered job 123 through Redis and Celery to PostgreSQL and checked health after restart. Confirming the reviewed preview left no registered cell, service container or extra worktree.
 
 ## Functional requirements
 
@@ -46,7 +48,7 @@ Evidence filenames refer to tests/ for test modules and integration/ for the liv
 
 ## Agent host verification
 
-The test used the packaged skills in a disposable Git checkout, Claude Code 2.1.358 and Codex CLI 0.180.0 on Linux x86-64. Neither agent had access to the daemon socket, outside network, account credentials or a hosted model. A local scripted endpoint sent a single tool request only after receiving the expanded skill instructions. An external exec trace verified argv and invocation count. The harness checked the returned seven-field summary and expected response.
+The host tests on the preceding build used the same CLI code and skills. A comparison against the wheel at `c5bb104` found changes only to NOTICE and RECORD. The test used the packaged skills in a disposable Git checkout, Claude Code 2.1.358 and Codex CLI 0.180.0 on Linux x86-64. Neither agent had access to the daemon socket, outside network, account credentials or a hosted model. A local scripted endpoint sent a single tool request only after receiving the expanded skill instructions. An external exec trace verified argv and invocation count. The harness checked the returned seven-field summary and expected response.
 
 | Invocation | Installed CLI, no runner | Simulated preloaded cache | Approval withheld |
 | --- | --- | --- | --- |
@@ -64,12 +66,13 @@ The first Codex runs attempted two DNS connections which the network namespace b
 | Doctor could report intentional removals as changed ownership. | Reconciliation now counts and lists retained handles only. All twelve live interruption points produced the expected orphan finding and allowed a new preview. |
 | A failed registry replacement could leave temporary state files. | The failed transaction now removes its own temporary file and preserves the last durable record. |
 | Release media lacked a license and automatically included additional local files. | The repository, ZIP and wheel include the MIT license. The builder uses explicit module and media lists. The archive audit checks the lock, inventory, license and every wheel RECORD entry. The product still has no third-party Python runtime dependency. |
+| The original backend included development tools and test layers. | The runtime image now starts from scratch and includes the selected service files and library notices. The first thin image missed Celery command modules. Restoring them fixed worker startup. The reloaded archive passed the full four-cell test and all twelve cleanup interruptions. The release includes a separate library source archive. |
 | Malformed adapter input could raise a type error. | The reference consumer rejects missing, non-byte and non-object results as unverified. The host harness tests exact argument identity and one-shot execution. |
 
 No public schema or exit mapping changed. The supported workload boundary remains a trusted Linux launcher with offline, loopback-only containers. The controller can keep state on a private same-path volume separate from credential tmpfs. The release gate still requires independent review of that exemption, the cleanup and recovery checks and the test results before approval.
 
 ## Evidence limits
 
-The reference image used PostgreSQL 15.20, Redis 7.0.15, Celery 5.7.0 and the included HTTP job handler. Its earlier smoke trace counted 377 calls with 38 IP destinations, all loopback. The installed candidate's read-only plan trace counted 41 calls and its delayed Redis and cleanup trace counted 652 calls. Neither CLI trace contained an IP destination. Payloads were excluded and raw traces were discarded. No external telemetry or host agent was required for the CLI. Ruff 0.17.8 checks F, E9, B006, B008 and B023 passed across the package, tools, integration scripts and tests.
+The previous development image used PostgreSQL 15.20, Redis 7.0.15, Celery 5.7.0 and the included HTTP job handler. Its earlier smoke trace counted 377 calls with 38 IP destinations, all loopback. That build's installed CLI read-only plan trace counted 41 calls and its delayed Redis and cleanup trace counted 652 calls. Neither CLI trace contained an IP destination. Payloads were excluded and raw traces were discarded. No external telemetry or host agent was required for the CLI. Ruff 0.17.8 checks F, E9, B006, B008 and B023 passed across the package, tools, integration scripts and tests.
 
 The recovery harness interrupts the CLI without power-cycling the machine or terminating the shared Docker daemon. The launcher used a private ext4 data volume and a separate tmpfs for credentials. Persistent host reboot recovery, deployment-specific recipes and hostile code are outside this test claim. Review the isolation and destruction controls, dependency notices and open gates before signing the release.
